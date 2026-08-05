@@ -136,68 +136,67 @@ export default async function DashboardPage() {
 
       {/* Precision 4-Card Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-fade-in-up">
-        {/* Card 1: Exam Readiness */}
+        {/* Card 1: Syllabus Progress */}
         <div className="bg-card/90 border border-border/70 rounded-xl p-4 flex flex-col justify-between hover:border-border transition-all">
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">EXAM READINESS</span>
+            <span className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">SYLLABUS PROGRESS</span>
             <Target className="w-4 h-4 text-primary" />
           </div>
           <div className="mt-3">
             <div className="text-2xl font-mono font-bold text-foreground">
-              {Math.max(51, Math.round(syllabusProgress * 100))}%
+              {Math.round(syllabusProgress * 100)}%
             </div>
             <div className="flex items-center justify-between mt-1 text-[11px]">
               <span className="text-text-muted">All subjects avg</span>
-              <span className="text-success font-mono font-medium">+4% this week</span>
             </div>
           </div>
         </div>
 
-        {/* Card 2: Productivity Score */}
+        {/* Card 2: Study Time (Week) */}
         <div className="bg-card/90 border border-border/70 rounded-xl p-4 flex flex-col justify-between hover:border-border transition-all">
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">PRODUCTIVITY SCORE</span>
-            <Zap className="w-4 h-4 text-primary" />
+            <span className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">STUDY TIME (WEEK)</span>
+            <Clock className="w-4 h-4 text-primary" />
           </div>
           <div className="mt-3">
             <div className="text-2xl font-mono font-bold text-foreground">
-              {Math.min(98, Math.round(hoursStudiedThisWeek * 5 + 74))}
+              {Math.floor(hoursStudiedThisWeek)}h {Math.round((hoursStudiedThisWeek % 1) * 60)}m
             </div>
             <div className="flex items-center justify-between mt-1 text-[11px]">
-              <span className="text-text-muted">Focus x consistency</span>
-              <span className="text-success font-mono font-medium">+8 pts</span>
+              <span className="text-text-muted">Target: {weeklyGoal}h</span>
+              <span className={`font-mono font-medium ${hoursStudiedThisWeek >= weeklyGoal ? 'text-success' : 'text-text-muted'}`}>
+                {Math.round(weeklyGoalProgress * 100)}%
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Card 3: Consistency */}
+        {/* Card 3: Topics Completed */}
         <div className="bg-card/90 border border-border/70 rounded-xl p-4 flex flex-col justify-between hover:border-border transition-all">
           <div className="flex justify-between items-center">
-            <span className="text-[11px] font-mono font-bold tracking-wider text-text-muted uppercase">CONSISTENCY</span>
-            <Flame className="w-4 h-4 text-primary" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-mono font-bold text-foreground">86%</div>
-            <div className="flex items-center justify-between mt-1 text-[11px]">
-              <span className="text-text-muted">Last 12 weeks</span>
-              <span className="text-success font-mono font-medium">Active</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 4: Study Streak */}
-        <div className="bg-card/90 border border-border/70 rounded-xl p-4 flex flex-col justify-between hover:border-border transition-all">
-          <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">STUDY STREAK</span>
+            <span className="text-[11px] font-mono font-bold tracking-wider text-text-muted uppercase">TOPICS COMPLETED</span>
             <BookOpen className="w-4 h-4 text-primary" />
           </div>
           <div className="mt-3">
+            <div className="text-2xl font-mono font-bold text-foreground">{completedTopics}</div>
+            <div className="flex items-center justify-between mt-1 text-[11px]">
+              <span className="text-text-muted">Out of {totalTopics} total</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 4: Upcoming Exams */}
+        <div className="bg-card/90 border border-border/70 rounded-xl p-4 flex flex-col justify-between hover:border-border transition-all">
+          <div className="flex justify-between items-center">
+            <span className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">UPCOMING EXAMS</span>
+            <Flame className="w-4 h-4 text-primary" />
+          </div>
+          <div className="mt-3">
             <div className="text-2xl font-mono font-bold text-foreground">
-              {(profile as any)?.streak_days || 14}d
+              {exams?.length || 0}
             </div>
             <div className="flex items-center justify-between mt-1 text-[11px]">
-              <span className="text-text-muted">Best: 21 days</span>
-              <span className="text-success font-mono font-medium">Active streak</span>
+              <span className="text-text-muted">Scheduled exams</span>
             </div>
           </div>
         </div>
