@@ -41,7 +41,7 @@ export default async function DashboardPage() {
 
   const { data: weakTopics } = await getWeakTopics()
 
-  const { profile, subjectStats, recentSessions, hoursStudiedThisWeek, todos, exams } = data
+  const { profile, subjectStats, recentSessions, hoursStudiedThisWeek, todos, exams, focusScores } = data
   const firstName = profile?.full_name?.split(' ')[0] || 'Student'
 
   // Weekly Goal Calculation
@@ -55,63 +55,35 @@ export default async function DashboardPage() {
   const syllabusProgress = totalTopics === 0 ? 0 : completedTopics / totalTopics
   const syllabusRingOffset = 264 * (1 - syllabusProgress)
 
-  // Smart Recommendation Engine for "Next Up"
-  let nextSubject: any = null
-  let highestScore = -1
-  let recommendationReason = 'Continue your progress'
+  // Focus Zone — powered by Postgres focus_scores view
+  const primaryFocus = focusScores?.[0] || null
+  const alternativeFocus = (focusScores || []).slice(1, 3)
 
-  subjectStats.forEach((subject: any) => {
-    // Skip if all topics are completed (unless they have no topics yet)
-    if (subject.completed_topics >= subject.total_topics && subject.total_topics > 0) return
-
-    let score = 0
-    let reasons: string[] = []
-
-    // 1. Exam Proximity (Urgency)
-    const subjectExams = (exams || []).filter((e: any) => e.subject_id === subject.subject_id)
-    if (subjectExams.length > 0) {
-      const nextExam = subjectExams.sort((a: any, b: any) => new Date(a.exam_date).getTime() - new Date(b.exam_date).getTime())[0]
-      const daysUntilExam = (new Date(nextExam.exam_date).getTime() - new Date().getTime()) / (1000 * 3600 * 24)
-      
-      if (daysUntilExam >= 0 && daysUntilExam < 7) {
-        score += 50
-        reasons.push('Exam coming up soon')
-      } else if (daysUntilExam >= 0 && daysUntilExam < 14) {
-        score += 20
-        reasons.push('Exam approaching')
-      }
+  // Build per-factor reasoning strings for explainability
+  const buildReasons = (fs: any): string[] => {
+    if (!fs) return []
+    const reasons: string[] = []
+    if (fs.urgency_score > 0 && fs.days_until_exam != null) {
+      const d = Math.round(fs.days_until_exam)
+      reasons.push(`Exam in ${d} day${d !== 1 ? 's' : ''}`)
     }
-
-    // 2. Neglect (Spaced Rotation)
-    const lastStudied = (recentSessions || []).find((s: any) => s.subject_id === subject.subject_id || (s.subject && s.subject.name === subject.subject_name))
-    if (!lastStudied) {
-      score += 15
-      reasons.push('Not studied recently')
-    } else {
-      const daysSinceStudied = (new Date().getTime() - new Date(lastStudied.started_at).getTime()) / (1000 * 3600 * 24)
-      if (daysSinceStudied > 3) {
-        score += 10
-        reasons.push('Not studied recently')
-      }
+    if (fs.neglect_score >= 30) {
+      const d = Math.round(Number(fs.days_since_studied))
+      reasons.push(`Not studied in ${d} day${d !== 1 ? 's' : ''}`)
     }
-
-    // 3. Weakness (Needs Revision)
-    const subjectWeakTopics = (weakTopics || []).filter((t: any) => t.subject_id === subject.subject_id)
-    if (subjectWeakTopics.length > 0) {
-      score += subjectWeakTopics.length * 5
-      reasons.push(`${subjectWeakTopics.length} weak topic${subjectWeakTopics.length > 1 ? 's' : ''} to review`)
+    if (fs.weakness_score > 0 && fs.weak_topic_count > 0) {
+      reasons.push(`${fs.weak_topic_count} weak topic${fs.weak_topic_count !== 1 ? 's' : ''} to review`)
     }
-
-    // 4. Progress Balancing
-    const progress = subject.total_topics > 0 ? (subject.completed_topics / subject.total_topics) : 0
-    score += (1 - progress) * 10
-
-    if (score > highestScore) {
-      highestScore = score
-      nextSubject = subject
-      recommendationReason = reasons.length > 0 ? reasons[0] : 'Continue your progress'
+    if (fs.balance_score > 20) {
+      reasons.push('Falling behind other subjects')
     }
-  })
+    return reasons
+  }
+
+  const primaryReasons = buildReasons(primaryFocus)
+  const recommendationSummary = primaryReasons.length > 0
+    ? primaryReasons[0].toLowerCase()
+    : 'continue your progress'
 
   return (
     <div className="flex-1 p-5 md:p-10 max-w-[1200px] w-full mx-auto space-y-8">
@@ -126,12 +98,12 @@ export default async function DashboardPage() {
             Good morning, {firstName}.
           </h1>
           <p className="text-sm text-text-muted max-w-2xl leading-relaxed">
-            {nextSubject 
-              ? `You're working through ${nextSubject.subject_name}. Focus today on ${recommendationReason.toLowerCase()} — you'll be right on track.`
+            {primaryFocus 
+              ? `You're working through ${primaryFocus.subject_name}. Focus today on ${recommendationSummary} — you'll be right on track.`
               : `You're all caught up! Review your recent notes or add new subjects to continue building your knowledge streak.`}
           </p>
         </div>
-        <DashboardPlanMyDay nextSubjectId={nextSubject?.subject_id} initialTodos={todos || []} />
+        <DashboardPlanMyDay nextSubjectId={primaryFocus?.subject_id} initialTodos={todos || []} />
       </div>
 
       {/* Precision 4-Card Metrics Grid */}
@@ -205,7 +177,7 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left Column (Focus & Subjects) */}
         <div className="lg:col-span-8 flex flex-col gap-5">
-          {/* Focus Zone */}
+          {/* Focus Zone — Powered by Postgres focus_scores view */}
           <section className="bg-card/90 rounded-xl p-5 md:p-6 border border-border/70">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div>
@@ -213,21 +185,73 @@ export default async function DashboardPage() {
                   NEXT RECOMMENDED SESSION
                 </span>
                 <h2 className="text-xl md:text-2xl font-bold text-foreground">
-                  {nextSubject ? nextSubject.subject_name : 'All caught up!'}
+                  {primaryFocus ? primaryFocus.subject_name : 'All caught up!'}
                 </h2>
-                <p className="text-xs text-text-muted mt-1 max-w-lg">
-                  {nextSubject
-                    ? `${recommendationReason}. You have completed ${nextSubject.completed_topics} out of ${nextSubject.total_topics} topics.`
-                    : 'You have completed all topics in your current subjects. Great job!'}
-                </p>
+                {primaryFocus ? (
+                  <div className="mt-2 space-y-1.5">
+                    {/* Per-factor breakdown tags */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {primaryReasons.map((reason: string, i: number) => (
+                        <span key={i} className="text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-surface-2 text-text-muted border border-border/50">
+                          {reason}
+                        </span>
+                      ))}
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                        Score: {Number(primaryFocus.focus_score).toFixed(1)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-text-muted max-w-lg">
+                      {primaryFocus.completed_topics} of {primaryFocus.total_topics} topics completed
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-text-muted mt-1 max-w-lg">
+                    You have completed all topics in your current subjects. Great job!
+                  </p>
+                )}
               </div>
               <Link
-                href={`/dashboard?timer=open${nextSubject ? `&subjectId=${nextSubject.subject_id}` : ''}`}
-                className="shrink-0 px-5 py-2.5 rounded-lg gradient-primary text-white text-xs font-semibold hover:opacity-90 transition-all shadow-xs inline-flex items-center justify-center"
+                href={`/dashboard?timer=open${primaryFocus ? `&subjectId=${primaryFocus.subject_id}` : ''}`}
+                className="shrink-0 w-full md:w-auto px-5 py-2.5 rounded-lg gradient-primary text-white text-xs font-semibold hover:opacity-90 transition-all shadow-xs inline-flex items-center justify-center mt-2 md:mt-0"
               >
                 Start Study Session
               </Link>
             </div>
+
+            {/* Alternative suggestions */}
+            {alternativeFocus.length > 0 && (
+              <div className="mt-4 pt-4 border-t border-border/50">
+                <p className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase mb-2">ALSO CONSIDER</p>
+                <div className="flex flex-wrap gap-2">
+                  {alternativeFocus.map((alt: any) => {
+                    const altReasons = buildReasons(alt)
+                    return (
+                      <Link
+                        key={alt.subject_id}
+                        href={`/subjects/${alt.subject_id}`}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-surface/80 border border-border/50 hover:border-border transition-all group"
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: alt.subject_color || '#2563EB' }}
+                        />
+                        <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
+                          {alt.subject_name}
+                        </span>
+                        <span className="text-[10px] font-mono text-text-muted">
+                          {Number(alt.focus_score).toFixed(1)}
+                        </span>
+                        {altReasons.length > 0 && (
+                          <span className="text-[10px] text-text-muted hidden sm:inline">
+                            · {altReasons[0]}
+                          </span>
+                        )}
+                      </Link>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Exam Countdown & Pacing Engine */}

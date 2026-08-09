@@ -59,10 +59,7 @@ export function TopicList({ units }: TopicListProps) {
     if (optimisticMastery[topic.id]) {
       return optimisticMastery[topic.id]
     }
-    if (topic.confidence_score > 0 && topic.confidence_score <= 3) return 'weak'
-    if (topic.status === 'needs_revision') return 'weak'
-    if (topic.confidence_score >= 8 || topic.status === 'completed') return 'mastered'
-    return 'normal'
+    return topic.mastery_level || 'normal'
   }
 
   return (
@@ -148,13 +145,27 @@ export function TopicList({ units }: TopicListProps) {
                         ) : (
                           <Circle className="w-5 h-5 text-text-muted hover:text-primary transition-colors shrink-0" />
                         )}
-                        <span
-                          className={`text-sm sm:text-md truncate ${
-                            isCompleted ? 'text-text-muted line-through' : 'text-foreground font-semibold'
-                          }`}
-                        >
-                          {topic.name}
-                        </span>
+                        <div className="flex flex-col">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`text-sm sm:text-md truncate ${
+                                isCompleted ? 'text-text-muted line-through' : 'text-foreground font-semibold'
+                              }`}
+                            >
+                              {topic.name}
+                            </span>
+                            {topic.requires_revision && mastery !== 'normal' && (
+                              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-danger/10 text-danger border border-danger/20 font-bold shrink-0">
+                                Revision Due!
+                              </span>
+                            )}
+                          </div>
+                          {topic.mastery_updated_at && (
+                            <span className="text-[10px] font-mono text-text-muted mt-0.5">
+                              Last updated: {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(topic.mastery_updated_at))}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {/* Explicit Mastery Level Selector (Weak | Normal | Mastered) */}

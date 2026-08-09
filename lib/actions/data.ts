@@ -136,7 +136,8 @@ export async function getDashboardData() {
     { data: recentSessions },
     { data: thisWeekSessions },
     { data: todos },
-    { data: exams }
+    { data: exams },
+    { data: focusScoresRaw }
   ] = await Promise.all([
     // 1. Get profile stats
     supabase.from('profiles').select('*').eq('id', user.id).single(),
@@ -155,7 +156,9 @@ export async function getDashboardData() {
     // 7. Get To-Dos
     supabase.from('todos').select('*').order('created_at', { ascending: true }),
     // 8. Get Exams
-    supabase.from('exams').select('*').eq('status', 'upcoming').order('exam_date', { ascending: true })
+    supabase.from('exams').select('*').eq('status', 'upcoming').order('exam_date', { ascending: true }),
+    // 9. Get Focus Scores from Postgres view (sorted by focus_score DESC)
+    supabase.from('focus_scores').select('*').limit(5)
   ])
 
   const hoursStudiedThisWeek = (thisWeekSessions || []).reduce((acc, curr) => acc + (curr.duration_mins || 0), 0) / 60
@@ -200,6 +203,7 @@ export async function getDashboardData() {
       hoursStudiedThisWeek,
       todos: todos || [],
       exams: exams || [],
+      focusScores: focusScoresRaw || [],
     },
   }
 }
@@ -263,11 +267,17 @@ export async function getSubjectDetails(subjectId: string) {
         // Merge progress data into topics
         unit.topics = unit.topics.map((t: any) => {
           const progress = progressMap[t.id]
+          
+          let requiresRevision = false
+          if (progress?.mastery_updated_at) {
+            const daysSinceUpdate = (Date.now() - new Date(progress.mastery_updated_at).getTime()) / (24 * 60 * 60 * 1000)
+            if (daysSinceUpdate >= 14) requiresRevision = true
+          }
+
           if (progress) {
             return {
               ...t,
               status: progress.status,
-              confidence_score: progress.confidence_score,
               time_spent_mins: progress.time_spent_mins,
               last_studied: progress.last_studied,
               next_revision: progress.next_revision,
@@ -275,20 +285,23 @@ export async function getSubjectDetails(subjectId: string) {
               is_bookmarked: progress.is_bookmarked,
               notes_completed: progress.notes_completed,
               revision_completed: progress.revision_completed,
-              mastery_level: progress.mastery_level || (progress.confidence_score >= 8 ? 'mastered' : progress.confidence_score <= 3 && progress.confidence_score > 0 ? 'weak' : 'normal'),
+              mastery_level: progress.mastery_level || 'normal',
+              mastery_updated_at: progress.mastery_updated_at,
+              requires_revision: requiresRevision
             }
           } else {
             // Default progress if no record exists
             return {
               ...t,
               status: 'pending',
-              confidence_score: 0,
               time_spent_mins: 0,
               revision_count: 0,
               is_bookmarked: false,
               notes_completed: false,
               revision_completed: false,
               mastery_level: 'normal',
+              mastery_updated_at: null,
+              requires_revision: false
             }
           }
         })
@@ -377,33 +390,6 @@ export async function deleteTodo(id: string) {
   return { success: true }
 }
 
-/**
- * Updates a topic's confidence score.
- */
-export async function updateTopicConfidence(topicId: string, score: number) {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return { success: false, error: 'Not authenticated' }
-
-  const { error } = await supabase
-    .from('topic_progress')
-    .upsert(
-      { topic_id: topicId, user_id: user.id, confidence_score: score },
-      { onConflict: 'user_id,topic_id' }
-    )
-
-  if (error) {
-    console.error('Failed to update confidence score:', error)
-    return { success: false, error: 'Failed to update confidence score' }
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath(`/subjects/[id]`, 'page')
-  return { success: true }
-}
 
 /**
  * Fetches topics that need revision (confidence score > 0 and <= 4).
@@ -694,83 +680,68 @@ Return ONLY a valid JSON array of 3 string task items, nothing else. Example: ["
 
 /**
  * Updates a topic's explicit mastery level (weak, normal, mastered).
+ * This is the sole source of truth for mastery.
  */
 export async function updateTopicMasteryLevel(
   topicId: string,
   level: 'weak' | 'normal' | 'mastered'
 ) {
-  console.log('[MASTERY] updateTopicMasteryLevel called:', { topicId, level })
-
   const supabase = await createClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) {
-    console.log('[MASTERY] ERROR: Not authenticated')
-    return { success: false, error: 'Not authenticated' }
-  }
-  console.log('[MASTERY] User authenticated:', user.id)
+  if (!user) return { success: false, error: 'Not authenticated' }
 
-  const score = level === 'weak' ? 2 : level === 'normal' ? 5 : 8
-
-  const basePayload = {
+  const updatePayload: any = {
     topic_id: topicId,
     user_id: user.id,
-    confidence_score: score,
+    mastery_level: level,
   }
 
-  console.log('[MASTERY] Attempting upsert with mastery_level column...')
+  if (level === 'weak' || level === 'mastered') {
+    updatePayload.status = 'completed'
+  }
 
-  // 1. Try upserting with mastery_level column
-  let { error } = await supabase
+  const { error } = await supabase
     .from('topic_progress')
     .upsert(
-      {
-        ...basePayload,
-        mastery_level: level,
-      },
+      updatePayload,
       { onConflict: 'user_id,topic_id' }
     )
 
   if (error) {
-    console.log('[MASTERY] First upsert failed (mastery_level col may not exist):', error.message)
-
-    // 2. Fallback: upsert without mastery_level column
-    console.log('[MASTERY] Attempting fallback upsert without mastery_level...')
-    const fallbackRes = await supabase
-      .from('topic_progress')
-      .upsert(basePayload, { onConflict: 'user_id,topic_id' })
-    error = fallbackRes.error
-    if (error) {
-      console.log('[MASTERY] Fallback upsert ALSO failed:', error.message)
-    } else {
-      console.log('[MASTERY] Fallback upsert SUCCEEDED')
-    }
-  } else {
-    console.log('[MASTERY] First upsert SUCCEEDED (with mastery_level)')
-  }
-
-  if (error) {
-    console.error('[MASTERY] FINAL ERROR - Failed to update topic mastery level:', error)
+    console.error('Failed to update topic mastery level:', error)
     return { success: false, error: 'Failed to update topic mastery' }
   }
-
-  // Verify the write by reading back
-  const { data: verify } = await supabase
-    .from('topic_progress')
-    .select('*')
-    .eq('user_id', user.id)
-    .eq('topic_id', topicId)
-    .single()
-  console.log('[MASTERY] Verification read-back:', verify)
 
   revalidatePath('/dashboard')
   revalidatePath('/mastery')
   revalidatePath('/subjects')
   revalidatePath('/subjects/[id]', 'page')
-  console.log('[MASTERY] SUCCESS - returning { success: true }')
   return { success: true }
+}
+
+/**
+ * Fetches ranked focus scores from the Postgres focus_scores view.
+ * Returns subjects sorted by focus_score DESC with per-factor breakdown.
+ */
+export async function getFocusScores() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, data: [] }
+
+  const { data, error } = await supabase
+    .from('focus_scores')
+    .select('*')
+    .limit(5)
+
+  if (error) {
+    console.error('Failed to fetch focus scores:', error)
+    return { success: false, data: [] }
+  }
+
+  return { success: true, data: data || [] }
 }
 
 /**
@@ -849,31 +820,31 @@ export async function getFullMasteryHubData() {
 
   const enrichedTopics = allTopics.map((t: any) => {
     const prog = progressMap.get(t.id)
-    const score = prog?.confidence_score ?? 0
-    let masteryLevel: 'weak' | 'normal' | 'mastered' = 'normal'
 
-    // Check explicit mastery_level column first
+    let masteryLevel: 'weak' | 'normal' | 'mastered' = 'normal'
     if (prog?.mastery_level === 'weak' || prog?.mastery_level === 'mastered') {
       masteryLevel = prog.mastery_level
     }
-    // Fallback to confidence_score based classification
-    else if (score > 0 && score <= 3) {
-      masteryLevel = 'weak'
-    } else if (score >= 8 || prog?.status === 'completed') {
-      masteryLevel = 'mastered'
+
+    // 14-day revision flag logic
+    const masteryUpdatedAt = prog?.mastery_updated_at ? new Date(prog.mastery_updated_at) : null
+    let requiresRevision = false
+    
+    if (masteryUpdatedAt) {
+      const daysSinceUpdate = (Date.now() - masteryUpdatedAt.getTime()) / (24 * 60 * 60 * 1000)
+      if (daysSinceUpdate >= 14) {
+        requiresRevision = true
+      }
     }
 
     return {
       ...t,
-      confidence_score: score,
       status: prog?.status || 'pending',
       mastery_level: masteryLevel,
+      mastery_updated_at: prog?.mastery_updated_at || null,
+      requires_revision: requiresRevision,
     }
   })
-
-  const weakCount = enrichedTopics.filter((t: any) => t.mastery_level === 'weak').length
-  const masteredCount = enrichedTopics.filter((t: any) => t.mastery_level === 'mastered').length
-  console.log('[MASTERY-READ] Enriched topics:', enrichedTopics.length, '| weak:', weakCount, '| mastered:', masteredCount)
 
   return {
     success: true,

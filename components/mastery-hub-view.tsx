@@ -32,9 +32,10 @@ interface TopicItem {
   difficulty: string
   priority: string
   time_spent_mins: number
-  confidence_score: number
   status: string
   mastery_level: 'weak' | 'normal' | 'mastered'
+  mastery_updated_at?: string | null
+  requires_revision?: boolean
 }
 
 export function MasteryHubView({
@@ -272,7 +273,7 @@ export function MasteryHubView({
       <div className="bg-card/90 border border-border/70 rounded-2xl p-5 md:p-6 space-y-6">
         {/* Controls Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-5">
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface border border-border/70">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-surface border border-border/70">
             <button
               type="button"
               onClick={() => setActiveTab('weak')}
@@ -282,7 +283,7 @@ export function MasteryHubView({
                   : 'text-text-muted hover:text-foreground'
               }`}
             >
-              Weak Topics ({weakTopicsCount})
+              Weak ({weakTopicsCount})
             </button>
             <button
               type="button"
@@ -293,7 +294,7 @@ export function MasteryHubView({
                   : 'text-text-muted hover:text-foreground'
               }`}
             >
-              Mastered Topics ({masteredTopicsCount})
+              Mastered ({masteredTopicsCount})
             </button>
             <button
               type="button"
@@ -304,15 +305,15 @@ export function MasteryHubView({
                   : 'text-text-muted hover:text-foreground'
               }`}
             >
-              All Topics ({topics.length})
+              All ({topics.length})
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
             <select
               value={selectedSubjectId}
               onChange={(e) => setSelectedSubjectId(e.target.value)}
-              className="bg-surface border border-border rounded-xl px-3 py-1.5 text-xs font-medium text-foreground focus:outline-none focus:border-primary"
+              className="bg-surface border border-border rounded-xl px-3 py-1.5 text-xs font-medium text-foreground focus:outline-none focus:border-primary w-full sm:w-auto"
             >
               <option value="all">All Subjects</option>
               {subjects.map((sub) => (
@@ -322,14 +323,14 @@ export function MasteryHubView({
               ))}
             </select>
 
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-text-muted" />
               <input
                 type="text"
                 placeholder="Search topics..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-surface border border-border rounded-xl pl-8 pr-3 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary w-44"
+                className="bg-surface border border-border rounded-xl pl-8 pr-3 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary w-full sm:w-44"
               />
             </div>
           </div>
@@ -362,10 +363,20 @@ export function MasteryHubView({
                       <span className="text-xs font-bold text-foreground truncate">
                         {topic.name}
                       </span>
+                      {topic.requires_revision && topic.mastery_level !== 'normal' && (
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-danger/10 text-danger border border-danger/20 font-bold">
+                          Revision Due!
+                        </span>
+                      )}
                     </div>
-                    <p className="text-xs text-text-muted flex items-center gap-3">
+                    <p className="text-xs text-text-muted flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span>{subject?.name}</span>
-                      <span className="font-mono">Time: {topic.time_spent_mins || 0}m</span>
+                      <span className="font-mono hidden sm:inline">Time: {topic.time_spent_mins || 0}m</span>
+                      {topic.mastery_updated_at && (
+                        <span className="font-mono text-[10px] bg-surface-2 px-1.5 py-0.5 rounded border border-border/50">
+                          Updated: {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(topic.mastery_updated_at))}
+                        </span>
+                      )}
                     </p>
                   </div>
 

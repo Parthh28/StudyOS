@@ -47,6 +47,7 @@ WORKFLOW.md
 color.md
 AGENTS.md
 CLAUDE.md
+algorithm.md
 
 # Supabase integration & migrations
 supabase/
@@ -55,4 +56,7 @@ supabase/
 
 # Scratch & utility scripts
 upgrade-to-pro.mjs
+
+# Node modules
+node_modules
 
