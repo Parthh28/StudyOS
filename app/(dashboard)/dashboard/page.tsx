@@ -65,14 +65,17 @@ export default async function DashboardPage() {
     const reasons: string[] = []
     if (fs.urgency_score > 0 && fs.days_until_exam != null) {
       const d = Math.round(fs.days_until_exam)
-      reasons.push(`Exam in ${d} day${d !== 1 ? 's' : ''}`)
+      const examLabel = fs.next_exam_name ? `${fs.next_exam_name}` : 'Exam'
+      if (d === 0) reasons.push(`${examLabel} today`)
+      else if (d === 1) reasons.push(`${examLabel} tomorrow`)
+      else reasons.push(`${examLabel} in ${d} days`)
+    }
+    if (fs.weakness_score > 0 && fs.weak_topic_count > 0) {
+      reasons.push(`${fs.weak_topic_count} weak topic${fs.weak_topic_count !== 1 ? 's' : ''} to review`)
     }
     if (fs.neglect_score >= 30) {
       const d = Math.round(Number(fs.days_since_studied))
       reasons.push(`Not studied in ${d} day${d !== 1 ? 's' : ''}`)
-    }
-    if (fs.weakness_score > 0 && fs.weak_topic_count > 0) {
-      reasons.push(`${fs.weak_topic_count} weak topic${fs.weak_topic_count !== 1 ? 's' : ''} to review`)
     }
     if (fs.balance_score > 20) {
       reasons.push('Falling behind other subjects')
@@ -85,58 +88,80 @@ export default async function DashboardPage() {
     ? primaryReasons[0].toLowerCase()
     : 'continue your progress'
 
+  // Next upcoming exam (nearest exam_date >= today, fallback to first scheduled exam)
+  const todayIso = new Date().toISOString().slice(0, 10)
+  const sortedExams = [...(exams || [])].sort((a: any, b: any) =>
+    String(a.exam_date || '').localeCompare(String(b.exam_date || ''))
+  )
+  const nextExam =
+    sortedExams.find((e: any) => String(e.exam_date || '') >= todayIso) ||
+    sortedExams[0] ||
+    null
+  const totalUpcomingExams = sortedExams.length
+  const nextExamDateLabel = nextExam?.exam_date
+    ? new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(`${String(nextExam.exam_date).slice(0, 10)}T00:00:00Z`))
+    : null
+
   return (
     <div className="flex-1 p-5 md:p-10 max-w-[1200px] w-full mx-auto space-y-8">
       
-      {/* Lovable Hero Greeting */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-4 border-b border-border animate-fade-in-up">
+      {/* Calm Hero Greeting (unhighlighted so KPI strip & Next Session stand out) */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-5 border-b border-border/70 animate-fade-in-up">
         <div className="space-y-1.5">
-          <p className="text-[11px] font-bold tracking-widest text-primary uppercase">
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: '2-digit' }).toUpperCase()}
+          <p className="text-xs font-medium tracking-wider text-text-muted uppercase">
+            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: '2-digit' })}
           </p>
-          <h1 className="text-3xl md:text-4xl font-extrabold text-foreground tracking-tight">
+          <h1 className="text-3xl md:text-4xl font-semibold text-foreground tracking-tight">
             Good morning, {firstName}.
           </h1>
           <p className="text-sm text-text-muted max-w-2xl leading-relaxed">
             {primaryFocus 
-              ? `You're working through ${primaryFocus.subject_name}. Focus today on ${recommendationSummary} — you'll be right on track.`
+              ? `Next up is ${primaryFocus.subject_name} (${recommendationSummary}). A focused session today will keep you right on track.`
               : `You're all caught up! Review your recent notes or add new subjects to continue building your knowledge streak.`}
           </p>
         </div>
         <DashboardPlanMyDay nextSubjectId={primaryFocus?.subject_id} initialTodos={todos || []} />
       </div>
 
-      {/* Precision 4-Card Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-fade-in-up">
+      {/* Highlighted Feature 1: 4-Card KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in-up">
         {/* Card 1: Syllabus Progress */}
-        <div className="bg-card/90 border border-border/70 rounded-xl p-4 flex flex-col justify-between hover:border-border transition-all">
+        <div className="bg-card border border-primary/25 rounded-xl p-5 flex flex-col justify-between shadow-sm hover:border-primary/45 transition-all">
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">SYLLABUS PROGRESS</span>
-            <Target className="w-4 h-4 text-primary" />
+            <span className="text-xs font-medium text-text-muted">Syllabus Progress</span>
+            <span className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+              <Target className="w-4 h-4" />
+            </span>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-mono font-bold text-foreground">
+          <div className="mt-4">
+            <div className="text-2xl font-semibold tabular-nums text-foreground">
               {Math.round(syllabusProgress * 100)}%
             </div>
-            <div className="flex items-center justify-between mt-1 text-[11px]">
+            <div className="flex items-center justify-between mt-1.5 text-xs">
               <span className="text-text-muted">All subjects avg</span>
             </div>
           </div>
         </div>
 
         {/* Card 2: Study Time (Week) */}
-        <div className="bg-card/90 border border-border/70 rounded-xl p-4 flex flex-col justify-between hover:border-border transition-all">
+        <div className="bg-card border border-primary/25 rounded-xl p-5 flex flex-col justify-between shadow-sm hover:border-primary/45 transition-all">
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">STUDY TIME (WEEK)</span>
-            <Clock className="w-4 h-4 text-primary" />
+            <span className="text-xs font-medium text-text-muted">Study Time (Week)</span>
+            <span className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+              <Clock className="w-4 h-4" />
+            </span>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-mono font-bold text-foreground">
+          <div className="mt-4">
+            <div className="text-2xl font-semibold tabular-nums text-foreground">
               {Math.floor(hoursStudiedThisWeek)}h {Math.round((hoursStudiedThisWeek % 1) * 60)}m
             </div>
-            <div className="flex items-center justify-between mt-1 text-[11px]">
+            <div className="flex items-center justify-between mt-1.5 text-xs">
               <span className="text-text-muted">Target: {weeklyGoal}h</span>
-              <span className={`font-mono font-medium ${hoursStudiedThisWeek >= weeklyGoal ? 'text-success' : 'text-text-muted'}`}>
+              <span className={`tabular-nums font-medium ${hoursStudiedThisWeek >= weeklyGoal ? 'text-success' : 'text-text-muted'}`}>
                 {Math.round(weeklyGoalProgress * 100)}%
               </span>
             </div>
@@ -144,84 +169,102 @@ export default async function DashboardPage() {
         </div>
 
         {/* Card 3: Topics Completed */}
-        <div className="bg-card/90 border border-border/70 rounded-xl p-4 flex flex-col justify-between hover:border-border transition-all">
+        <div className="bg-card border border-primary/25 rounded-xl p-5 flex flex-col justify-between shadow-sm hover:border-primary/45 transition-all">
           <div className="flex justify-between items-center">
-            <span className="text-[11px] font-mono font-bold tracking-wider text-text-muted uppercase">TOPICS COMPLETED</span>
-            <BookOpen className="w-4 h-4 text-primary" />
+            <span className="text-xs font-medium text-text-muted">Topics Completed</span>
+            <span className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+              <BookOpen className="w-4 h-4" />
+            </span>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-mono font-bold text-foreground">{completedTopics}</div>
-            <div className="flex items-center justify-between mt-1 text-[11px]">
+          <div className="mt-4">
+            <div className="text-2xl font-semibold tabular-nums text-foreground">{completedTopics}</div>
+            <div className="flex items-center justify-between mt-1.5 text-xs">
               <span className="text-text-muted">Out of {totalTopics} total</span>
             </div>
           </div>
         </div>
 
-        {/* Card 4: Upcoming Exams */}
-        <div className="bg-card/90 border border-border/70 rounded-xl p-4 flex flex-col justify-between hover:border-border transition-all">
+        {/* Card 4: Upcoming Exams — Hierarchy: Next Exam Date + Name, then Total Exams */}
+        <div className="bg-card border border-primary/25 rounded-xl p-5 flex flex-col justify-between shadow-sm hover:border-primary/45 transition-all">
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">UPCOMING EXAMS</span>
-            <Flame className="w-4 h-4 text-primary" />
+            <span className="text-xs font-medium text-text-muted">Upcoming Exams</span>
+            <span className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+              <Flame className="w-4 h-4" />
+            </span>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-mono font-bold text-foreground">
-              {exams?.length || 0}
-            </div>
-            <div className="flex items-center justify-between mt-1 text-[11px]">
-              <span className="text-text-muted">Scheduled exams</span>
+          <div className="mt-4 space-y-1">
+            {nextExam && nextExamDateLabel ? (
+              <div className="flex items-baseline gap-2 min-w-0">
+                <span className="text-2xl font-semibold tabular-nums text-foreground shrink-0">
+                  {nextExamDateLabel}
+                </span>
+                <span
+                  className="text-xs font-medium text-foreground/80 truncate"
+                  title={nextExam.name}
+                >
+                  · {nextExam.name}
+                </span>
+              </div>
+            ) : (
+              <div className="text-2xl font-semibold text-foreground">No exams</div>
+            )}
+            <div className="flex items-center justify-between text-xs pt-0.5">
+              <span className="text-text-muted tabular-nums">
+                {totalUpcomingExams} total exam{totalUpcomingExams !== 1 ? 's' : ''}
+              </span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column (Focus & Subjects) */}
-        <div className="lg:col-span-8 flex flex-col gap-5">
-          {/* Focus Zone — Powered by Postgres focus_scores view */}
-          <section className="bg-card/90 rounded-xl p-5 md:p-6 border border-border/70">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div>
-                <span className="text-[10px] font-mono font-semibold tracking-wider text-primary px-2 py-0.5 bg-primary/10 rounded border border-primary/20 inline-block mb-2">
-                  NEXT RECOMMENDED SESSION
+        <div className="lg:col-span-8 flex flex-col gap-6">
+          {/* Highlighted Feature 2: Next Recommended Session Hero Block */}
+          <section className="bg-card rounded-2xl p-6 border border-primary/35 shadow-md">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-5">
+              <div className="space-y-2">
+                <span className="text-[11px] font-semibold tracking-wider text-text-muted uppercase inline-block">
+                  Next Recommended Session
                 </span>
-                <h2 className="text-xl md:text-2xl font-bold text-foreground">
+                <h2 className="text-2xl font-semibold text-foreground tracking-tight">
                   {primaryFocus ? primaryFocus.subject_name : 'All caught up!'}
                 </h2>
                 {primaryFocus ? (
-                  <div className="mt-2 space-y-1.5">
-                    {/* Per-factor breakdown tags */}
-                    <div className="flex flex-wrap gap-1.5">
+                  <div className="space-y-2 pt-0.5">
+                    {/* Calm neutral factor pills */}
+                    <div className="flex flex-wrap items-center gap-2">
                       {primaryReasons.map((reason: string, i: number) => (
-                        <span key={i} className="text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-surface-2 text-text-muted border border-border/50">
+                        <span key={i} className="text-xs font-medium px-2.5 py-1 rounded-md bg-surface-2 text-text-muted border border-border/60">
                           {reason}
                         </span>
                       ))}
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                        Score: {Number(primaryFocus.focus_score).toFixed(1)}
+                      <span className="text-xs font-medium tabular-nums px-2.5 py-1 rounded-md bg-surface-2 text-foreground/85 border border-border/60">
+                        Score {Number(primaryFocus.focus_score).toFixed(1)}
                       </span>
                     </div>
-                    <p className="text-xs text-text-muted max-w-lg">
+                    <p className="text-xs text-text-muted">
                       {primaryFocus.completed_topics} of {primaryFocus.total_topics} topics completed
                     </p>
                   </div>
                 ) : (
-                  <p className="text-xs text-text-muted mt-1 max-w-lg">
+                  <p className="text-sm text-text-muted max-w-lg">
                     You have completed all topics in your current subjects. Great job!
                   </p>
                 )}
               </div>
               <Link
                 href={`/dashboard?timer=open${primaryFocus ? `&subjectId=${primaryFocus.subject_id}` : ''}`}
-                className="shrink-0 w-full md:w-auto px-5 py-2.5 rounded-lg gradient-primary text-white text-xs font-semibold hover:opacity-90 transition-all shadow-xs inline-flex items-center justify-center mt-2 md:mt-0"
+                className="shrink-0 w-full md:w-auto px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-[15px] font-medium tracking-normal hover:opacity-90 transition-all shadow-sm inline-flex items-center justify-center"
               >
                 Start Study Session
               </Link>
             </div>
 
-            {/* Alternative suggestions */}
+            {/* Alternative suggestions (quiet, understated) */}
             {alternativeFocus.length > 0 && (
-              <div className="mt-4 pt-4 border-t border-border/50">
-                <p className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase mb-2">ALSO CONSIDER</p>
+              <div className="mt-5 pt-4 border-t border-border/60">
+                <p className="text-[11px] font-medium tracking-wider text-text-muted uppercase mb-2.5">Also consider</p>
                 <div className="flex flex-wrap gap-2">
                   {alternativeFocus.map((alt: any) => {
                     const altReasons = buildReasons(alt)
@@ -229,20 +272,20 @@ export default async function DashboardPage() {
                       <Link
                         key={alt.subject_id}
                         href={`/subjects/${alt.subject_id}`}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-surface/80 border border-border/50 hover:border-border transition-all group"
+                        className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-2/60 border border-border/60 hover:border-border transition-colors group"
                       >
                         <span
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ backgroundColor: alt.subject_color || '#2563EB' }}
+                          className="w-2 h-2 rounded-full shrink-0 opacity-80"
+                          style={{ backgroundColor: alt.subject_color || '#3b82f6' }}
                         />
-                        <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
+                        <span className="text-xs font-medium text-foreground/90 group-hover:text-foreground transition-colors">
                           {alt.subject_name}
                         </span>
-                        <span className="text-[10px] font-mono text-text-muted">
+                        <span className="text-xs tabular-nums text-text-muted">
                           {Number(alt.focus_score).toFixed(1)}
                         </span>
                         {altReasons.length > 0 && (
-                          <span className="text-[10px] text-text-muted hidden sm:inline">
+                          <span className="text-xs text-text-muted hidden sm:inline">
                             · {altReasons[0]}
                           </span>
                         )}

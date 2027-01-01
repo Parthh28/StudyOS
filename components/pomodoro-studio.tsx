@@ -305,7 +305,7 @@ export function PomodoroStudio({
 
             {/* Time Digital Display */}
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-5xl sm:text-6xl font-extrabold font-mono tracking-tighter text-foreground">
+              <span className="text-5xl sm:text-6xl font-semibold tabular-nums tracking-tight text-foreground">
                 {formatTime(timeLeft)}
               </span>
               <span className="text-xs font-semibold tracking-widest uppercase text-text-muted mt-2">
@@ -411,15 +411,15 @@ export function PomodoroStudio({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-surface-2 border border-border/80 rounded-xl p-3.5">
-                <span className="text-xs font-semibold text-text-muted block">Completed</span>
-                <span className="text-2xl font-extrabold font-mono text-foreground mt-1 block">
+                <span className="text-xs font-medium text-text-muted block">Completed</span>
+                <span className="text-2xl font-semibold tabular-nums text-foreground mt-1 block">
                   {completedSessionsToday}
                 </span>
               </div>
 
               <div className="bg-surface-2 border border-border/80 rounded-xl p-3.5">
-                <span className="text-xs font-semibold text-text-muted block">Focus Time</span>
-                <span className="text-2xl font-extrabold font-mono text-primary mt-1 block">
+                <span className="text-xs font-medium text-text-muted block">Focus Time</span>
+                <span className="text-2xl font-semibold tabular-nums text-primary mt-1 block">
                   {totalFocusMinsToday}m
                 </span>
               </div>

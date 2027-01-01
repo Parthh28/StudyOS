@@ -3,8 +3,16 @@
 import { createClient } from '@/lib/supabase/server'
 import { SYLLABUS_DATA } from '@/lib/syllabus-data'
 
-export async function seedUserSubjects(userId: string, selectedSubjectIds: string[]) {
+export async function seedUserSubjects(selectedSubjectIds: string[]) {
   const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, error: 'Not authenticated' }
+  }
+  const userId = user.id
 
   // 1. Filter out only the subjects the user selected in onboarding
   const subjectsToSeed = SYLLABUS_DATA.filter((s) => selectedSubjectIds.includes(s.id))

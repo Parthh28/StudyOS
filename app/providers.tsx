@@ -4,12 +4,14 @@ import * as React from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeProvider as NextThemesProvider } from 'next-themes'
 
-export function Providers({ children }: { children: React.ReactNode }) {
-  const [mounted, setMounted] = React.useState(false)
+const emptySubscribe = () => () => {}
 
-  React.useEffect(() => {
-    setMounted(true)
-  }, [])
+export function Providers({ children }: { children: React.ReactNode }) {
+  const mounted = React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
 
   return (
     <NextThemesProvider attribute="class" defaultTheme="dark" enableSystem={false}>
@@ -18,4 +20,3 @@ export function Providers({ children }: { children: React.ReactNode }) {
     </NextThemesProvider>
   )
 }
-

@@ -1,16 +1,42 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  // Allow mobile device to receive Hot Module Reload (HMR) updates
-  serverExternalPackages: [],
-  // @ts-ignore - allowedDevOrigins is valid in Turbopack but NextConfig types might lag behind
-  allowedDevOrigins: ['100.110.125.64', 'localhost'],
-  // Optimize heavy barrel imports (icons, charts, dates) to avoid compiling thousands of modules
-  experimental: {
-    optimizePackageImports: ['lucide-react', 'recharts', 'date-fns'],
+const securityHeaders = [
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
   },
-  // Use Turbopack (default in Next.js 16); no custom webpack plugins needed
+  {
+    key: "X-Frame-Options",
+    value: "DENY",
+  },
+  {
+    key: "X-Content-Type-Options",
+    value: "nosniff",
+  },
+  {
+    key: "Referrer-Policy",
+    value: "strict-origin-when-cross-origin",
+  },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=()",
+  },
+];
+
+const nextConfig: NextConfig = {
+  serverExternalPackages: ["unpdf"],
+  experimental: {
+    optimizePackageImports: ["lucide-react", "recharts", "date-fns"],
+  },
   turbopack: {},
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: securityHeaders,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

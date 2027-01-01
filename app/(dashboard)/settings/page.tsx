@@ -1,26 +1,26 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useEffect, Suspense } from 'react'
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import {
   Save,
   Loader2,
   User,
   Target,
-  Sparkles,
-  CheckCircle2,
-  Zap,
-  RefreshCw,
   Palette,
   LogOut,
   ShieldAlert,
   GraduationCap,
-  Bell,
   Sliders,
-  Award,
+  FileUp,
+  Mail,
+  KeyRound,
+  RotateCcw,
 } from 'lucide-react'
-import { getSubscriptionStatus, updateSubscriptionTier } from '@/lib/actions/pro'
+import { SyllabusImportWorkspace } from '@/components/syllabus-import-workspace'
+import { PageLoader } from '@/components/page-loader'
 import { toast } from 'sonner'
 import { ThemeToggle } from '@/components/theme-toggle'
 import {
@@ -34,21 +34,57 @@ import {
   DialogClose,
 } from '@/components/ui/dialog'
 
-export default function SettingsPage() {
+type SettingsTab = 'profile' | 'syllabus' | 'security'
+
+interface SavedProfileState {
+  fullName: string
+  institution: string
+  weeklyGoal: number
+}
+
+const NAV_ITEMS: Array<{
+  id: SettingsTab
+  label: string
+  icon: React.ElementType
+}> = [
+  { id: 'profile', label: 'Profile & Goals', icon: Sliders },
+  { id: 'syllabus', label: 'Import Syllabus', icon: FileUp },
+  { id: 'security', label: 'Account & Session', icon: ShieldAlert },
+]
+
+function SettingsContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const supabase = createClient()
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'membership' | 'security'>('profile')
+  const initialTabParam = searchParams.get('tab')
+  const validInitialTab: SettingsTab =
+    initialTabParam === 'syllabus' || initialTabParam === 'security'
+      ? initialTabParam
+      : 'profile'
 
+  const [activeTab, setActiveTab] = useState<SettingsTab>(validInitialTab)
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab')
+    if (tabParam === 'profile' || tabParam === 'syllabus' || tabParam === 'security') {
+      setActiveTab(tabParam)
+    }
+  }, [searchParams])
+
+  const [userEmail, setUserEmail] = useState('')
   const [fullName, setFullName] = useState('')
-  const [institution, setInstitution] = useState('SASTRA Deemed to be University')
-  const [weeklyGoal, setWeeklyGoal] = useState('20')
-  const [tier, setTier] = useState<'free' | 'pro'>('free')
-  const [extractionsCount, setExtractionsCount] = useState(0)
+  const [institution, setInstitution] = useState('')
+  const [weeklyGoal, setWeeklyGoal] = useState(20)
+
+  const [savedState, setSavedState] = useState<SavedProfileState>({
+    fullName: '',
+    institution: '',
+    weeklyGoal: 20,
+  })
 
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
-  const [isTogglingTier, setIsTogglingTier] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   useEffect(() => {
@@ -57,18 +93,23 @@ export default function SettingsPage() {
         data: { user },
       } = await supabase.auth.getUser()
       if (user) {
+        setUserEmail(user.email || '')
         const { data: profile } = await supabase
           .from('profiles')
-          .select('full_name, institution, weekly_goal_hours, subscription_tier, ai_extractions_count')
+          .select('full_name, institution, weekly_goal_hours')
           .eq('id', user.id)
           .single()
 
         if (profile) {
-          setFullName(profile.full_name || '')
-          if (profile.institution) setInstitution(profile.institution)
-          setWeeklyGoal(profile.weekly_goal_hours?.toString() || '20')
-          setTier((profile.subscription_tier as 'free' | 'pro') || 'free')
-          setExtractionsCount(profile.ai_extractions_count || 0)
+          const loaded: SavedProfileState = {
+            fullName: profile.full_name || '',
+            institution: profile.institution || '',
+            weeklyGoal: profile.weekly_goal_hours || 20,
+          }
+          setFullName(loaded.fullName)
+          setInstitution(loaded.institution)
+          setWeeklyGoal(loaded.weeklyGoal)
+          setSavedState(loaded)
         }
       }
       setIsLoading(false)
@@ -76,42 +117,53 @@ export default function SettingsPage() {
     loadProfile()
   }, [supabase])
 
+  const hasUnsavedChanges =
+    fullName.trim() !== savedState.fullName ||
+    institution.trim() !== savedState.institution ||
+    weeklyGoal !== savedState.weeklyGoal
+
+  const handleResetChanges = () => {
+    setFullName(savedState.fullName)
+    setInstitution(savedState.institution)
+    setWeeklyGoal(savedState.weeklyGoal)
+  }
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!hasUnsavedChanges) return
     setIsSaving(true)
 
     const {
       data: { user },
     } = await supabase.auth.getUser()
     if (user) {
+      const nextState: SavedProfileState = {
+        fullName: fullName.trim(),
+        institution: institution.trim(),
+        weeklyGoal: Math.max(1, Math.min(80, weeklyGoal || 20)),
+      }
+
       const { error } = await supabase
         .from('profiles')
         .update({
-          full_name: fullName.trim(),
-          institution: institution.trim(),
-          weekly_goal_hours: parseInt(weeklyGoal) || 20,
+          full_name: nextState.fullName,
+          institution: nextState.institution,
+          weekly_goal_hours: nextState.weeklyGoal,
         })
         .eq('id', user.id)
 
       if (error) {
         toast.error('Failed to save settings.')
       } else {
-        toast.success('Settings saved successfully!')
+        setSavedState(nextState)
+        setFullName(nextState.fullName)
+        setInstitution(nextState.institution)
+        setWeeklyGoal(nextState.weeklyGoal)
+        toast.success('Settings saved!')
+        router.refresh()
       }
     }
     setIsSaving(false)
-  }
-
-  const handleToggleTier = async (newTier: 'free' | 'pro') => {
-    setIsTogglingTier(true)
-    const res = await updateSubscriptionTier(newTier)
-    if (res.success) {
-      setTier(newTier)
-      toast.success(`Switched to StudyOS ${newTier.toUpperCase()} Plan!`)
-    } else {
-      toast.error('Failed to update subscription tier.')
-    }
-    setIsTogglingTier(false)
   }
 
   const handleLogout = async () => {
@@ -123,325 +175,395 @@ export default function SettingsPage() {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex-1 flex items-center justify-center min-h-[60vh]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="relative flex items-center justify-center w-14 h-14">
-            <div className="absolute inset-0 rounded-full border-4 border-primary/20 animate-ping" />
-            <div className="absolute inset-0 rounded-full border-4 border-t-primary border-r-transparent border-b-primary/50 border-l-transparent animate-spin" />
-            <Loader2 className="w-6 h-6 text-primary animate-spin" />
-          </div>
-          <p className="text-xs font-semibold text-text-muted">Loading settings...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader label="Loading settings..." />
   }
 
   return (
-    <div className="flex-1 p-5 md:p-10 max-w-[1000px] w-full mx-auto space-y-8 animate-fade-in">
-      {/* Header with User Avatar Summary */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card rounded-3xl p-6 md:p-8 border border-border shadow-lg">
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl gradient-primary flex items-center justify-center text-white text-2xl font-black shadow-md shrink-0">
-            {fullName ? fullName.charAt(0).toUpperCase() : 'S'}
-          </div>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl md:text-3xl font-extrabold text-foreground">
-                {fullName || 'Student'}
-              </h1>
-              {tier === 'pro' && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full gradient-primary text-white text-[11px] font-extrabold tracking-wider uppercase glow-primary">
-                  <Sparkles className="w-3 h-3" /> PRO
-                </span>
-              )}
-            </div>
-            <p className="text-sm text-text-muted mt-1 flex items-center gap-1.5">
-              <GraduationCap className="w-4 h-4 text-primary" />
-              {institution} · Weekly Target: <strong className="text-foreground">{weeklyGoal}h</strong>
-            </p>
-          </div>
-        </div>
+    <div className="flex-1 p-4 sm:p-6 max-w-[1280px] w-full space-y-6">
+      {/* Page Header */}
+      <header className="pb-5 border-b border-border space-y-1">
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+          Settings
+        </h1>
+        <p className="text-sm text-text-muted">
+          Manage your profile, weekly study target, semester syllabus imports, and account security.
+        </p>
+      </header>
 
-        {/* Tab Selector Bar */}
-        <div className="flex items-center p-1.5 rounded-2xl bg-surface border border-border shrink-0 self-start md:self-center">
-          <button
-            type="button"
-            onClick={() => setActiveTab('profile')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'profile'
-                ? 'gradient-primary text-white shadow-md'
-                : 'text-text-muted hover:text-foreground'
-            }`}
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            Profile & Goals
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('membership')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'membership'
-                ? 'gradient-primary text-white shadow-md'
-                : 'text-text-muted hover:text-foreground'
-            }`}
-          >
-            <Award className="w-3.5 h-3.5" />
-            Membership
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('security')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'security'
-                ? 'bg-danger text-white shadow-md'
-                : 'text-text-muted hover:text-foreground'
-            }`}
-          >
-            <ShieldAlert className="w-3.5 h-3.5" />
-            Account & Logout
-          </button>
-        </div>
+      {/* Mobile Horizontal Tab Strip (keeps form immediately visible above the fold) */}
+      <div className="lg:hidden flex items-center gap-1 p-1 rounded-lg bg-card border border-border overflow-x-auto">
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const isActive = activeTab === id
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`flex-1 min-w-max flex items-center justify-center gap-2 px-3 py-2 rounded-md text-xs font-medium transition-colors ${
+                isActive
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-text-muted hover:text-foreground'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{label}</span>
+            </button>
+          )
+        })}
       </div>
 
-      {/* TAB 1: PROFILE & GOALS */}
-      {activeTab === 'profile' && (
-        <form onSubmit={handleSave} className="bg-card rounded-3xl p-6 md:p-8 border border-border shadow-lg space-y-6">
-          <div className="border-b border-border pb-4">
-            <h2 className="text-lg font-bold text-foreground">Academic Profile & Preferences</h2>
-            <p className="text-xs text-text-muted">Update your personal identity, university institution, and weekly targets.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-primary" /> Full Name
-              </label>
-              <input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary transition-all"
-                placeholder="Enter your full name"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
-                <GraduationCap className="w-3.5 h-3.5 text-primary" /> University / Institution
-              </label>
-              <input
-                type="text"
-                value={institution}
-                onChange={(e) => setInstitution(e.target.value)}
-                className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary transition-all"
-                placeholder="SASTRA University"
-              />
-            </div>
-          </div>
-
-          {/* Weekly Goal Selector */}
-          <div className="space-y-3 pt-4 border-t border-border">
-            <div className="flex items-center justify-between">
-              <div>
-                <label className="text-xs font-bold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
-                  <Target className="w-3.5 h-3.5 text-primary" /> Weekly Study Goal
-                </label>
-                <p className="text-xs text-text-muted">Determines your target pacing on the dashboard progress ring.</p>
+      {/* Professional 2-Column SaaS Settings Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Desktop Left Navigation Card (unified, clean single-line labels) */}
+        <aside className="hidden lg:block lg:col-span-3">
+          <div className="bg-card border border-border rounded-lg overflow-hidden">
+            {userEmail && (
+              <div className="px-4 py-3 border-b border-border">
+                <p className="text-[11px] font-medium text-text-muted">Signed in as</p>
+                <p className="text-xs font-medium text-foreground truncate mt-0.5" title={userEmail}>
+                  {userEmail}
+                </p>
               </div>
-              <span className="text-xl font-extrabold text-primary">{weeklyGoal} hours/week</span>
-            </div>
+            )}
 
-            <div className="flex gap-2 flex-wrap">
-              {[10, 15, 20, 25, 30, 40].map((h) => (
-                <button
-                  key={h}
-                  type="button"
-                  onClick={() => setWeeklyGoal(h.toString())}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
-                    weeklyGoal === h.toString()
-                      ? 'gradient-primary text-white shadow-md'
-                      : 'bg-surface border border-border text-text-muted hover:text-foreground'
-                  }`}
-                >
-                  {h} hours/week
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Appearance Toggle */}
-          <div className="space-y-2 pt-4 border-t border-border">
-            <label className="text-xs font-bold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
-              <Palette className="w-3.5 h-3.5 text-primary" /> Interface Appearance
-            </label>
-            <div className="flex items-center justify-between p-4 rounded-2xl bg-surface border border-border">
-              <div>
-                <p className="text-sm font-bold text-foreground">Color Mode</p>
-                <p className="text-xs text-text-muted">Toggle between dark mode and light mode aesthetics.</p>
-              </div>
-              <ThemeToggle />
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-border flex justify-end">
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="px-6 py-3 rounded-xl gradient-primary text-white font-bold text-sm shadow-md hover:opacity-90 transition-all inline-flex items-center gap-2 disabled:opacity-50"
-            >
-              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              Save Profile Preferences
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* TAB 2: MEMBERSHIP & PRO TIER */}
-      {activeTab === 'membership' && (
-        <div className="relative overflow-hidden rounded-3xl bg-card border border-border p-6 md:p-8 shadow-2xl space-y-6">
-          <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-border">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <h3 className="text-xl font-bold text-foreground">StudyOS Plan</h3>
-                {tier === 'pro' ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold tracking-wider uppercase rounded-full gradient-primary text-white glow-primary">
-                    <Sparkles className="w-3.5 h-3.5" /> PRO MEMBER
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center px-3 py-1 text-xs font-bold tracking-wider uppercase rounded-full bg-surface-2 text-text-muted border border-border">
-                    FREE PLAN
-                  </span>
-                )}
-              </div>
-              <p className="text-sm text-text-muted">
-                {tier === 'pro'
-                  ? 'You have unlimited access to AI Syllabus Extraction and advanced study suites.'
-                  : `You have used ${extractionsCount}/1 free AI syllabus extractions this month.`}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0">
-              {tier === 'free' ? (
-                <button
-                  type="button"
-                  onClick={() => handleToggleTier('pro')}
-                  disabled={isTogglingTier}
-                  className="px-5 py-2.5 rounded-xl gradient-primary text-white font-bold text-sm transition-all shadow-md flex items-center gap-2"
-                >
-                  {isTogglingTier ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-                  Upgrade to Pro
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleToggleTier('free')}
-                  disabled={isTogglingTier}
-                  className="px-4 py-2 rounded-xl bg-surface-2 hover:bg-surface-2/80 text-text-muted hover:text-white font-medium text-xs transition-all border border-border flex items-center gap-2"
-                >
-                  {isTogglingTier ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                  Switch to Free Plan (Test Mode)
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-5 rounded-2xl bg-surface border border-border space-y-2">
-              <div className="flex items-center gap-2 text-primary font-bold text-sm">
-                <Sparkles className="w-4 h-4" /> AI Syllabus Extractor
-              </div>
-              <p className="text-xs text-text-muted leading-relaxed">
-                Upload photos of course syllabi or exam tables to automatically generate structured study roadmaps.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-surface border border-border space-y-2">
-              <div className="flex items-center gap-2 text-primary font-bold text-sm">
-                <Zap className="w-4 h-4" /> One-Click Curriculum Sync
-              </div>
-              <p className="text-xs text-text-muted leading-relaxed">
-                Convert AI extracted roadmaps into live StudyOS Subjects, Units, and Topics instantly.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-surface border border-border space-y-2">
-              <div className="flex items-center gap-2 text-success font-bold text-sm">
-                <CheckCircle2 className="w-4 h-4" /> Deep Focus Audio Suite
-              </div>
-              <p className="text-xs text-text-muted leading-relaxed">
-                Unlock ambient soundscapes, lofi study beats, and binaural frequencies inside your Pomodoro timer.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: ACCOUNT & LOGOUT */}
-      {activeTab === 'security' && (
-        <div className="bg-card rounded-3xl p-6 md:p-8 border border-border shadow-lg space-y-6">
-          <div className="border-b border-border pb-4">
-            <h2 className="text-lg font-bold text-foreground">Security & Session Management</h2>
-            <p className="text-xs text-text-muted">Manage active device sessions and sign out of your account.</p>
-          </div>
-
-          <div className="p-5 rounded-2xl bg-surface border border-border flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <LogOut className="w-4 h-4 text-danger" /> Log Out of StudyOS
-              </h4>
-              <p className="text-xs text-text-muted">
-                Sign out of your active browser session on this device. You can log back in securely via OTP anytime.
-              </p>
-            </div>
-
-            <Dialog>
-              <DialogTrigger render={
-                <button
-                  type="button"
-                  className="px-5 py-2.5 rounded-xl bg-danger/10 hover:bg-danger text-danger hover:text-white border border-danger/30 font-bold text-sm transition-all flex items-center justify-center gap-2 shrink-0"
-                >
-                  <LogOut className="w-4 h-4" />
-                  Log Out
-                </button>
-              } />
-
-              <DialogContent className="bg-card border-border sm:max-w-sm rounded-2xl">
-                <DialogHeader>
-                  <DialogTitle className="text-foreground flex items-center gap-2 text-xl font-bold">
-                    <LogOut className="w-5 h-5 text-danger" />
-                    Sign Out of StudyOS
-                  </DialogTitle>
-                  <DialogDescription className="text-text-muted mt-2 text-xs leading-relaxed">
-                    Are you sure you want to log out? Any unsaved study progress or active Pomodoro sessions will be stopped.
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter className="border-t border-border mt-6 pt-4 flex gap-3">
-                  <DialogClose render={
-                    <button
-                      type="button"
-                      className="px-4 py-2.5 rounded-xl text-sm font-bold text-foreground bg-surface hover:bg-surface-2 transition-all flex-1"
-                    >
-                      Cancel
-                    </button>
-                  } />
+            <nav className="p-1.5 space-y-0.5">
+              {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+                const isActive = activeTab === id
+                return (
                   <button
+                    key={id}
                     type="button"
-                    onClick={handleLogout}
-                    disabled={isLoggingOut}
-                    className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-danger hover:opacity-90 transition-all flex-1 inline-flex items-center justify-center gap-2"
+                    onClick={() => setActiveTab(id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-sm transition-colors ${
+                      isActive
+                        ? 'bg-surface-2 text-foreground font-semibold'
+                        : 'text-text-muted hover:bg-surface-2/50 hover:text-foreground font-medium'
+                    }`}
                   >
-                    {isLoggingOut ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                    Yes, Sign Out
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? 'text-primary' : 'text-text-muted'
+                      }`}
+                    />
+                    <span>{label}</span>
                   </button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                )
+              })}
+            </nav>
           </div>
+        </aside>
+
+        {/* Right Content Panel */}
+        <div className="lg:col-span-9 space-y-6">
+          {/* TAB 1: PROFILE & GOALS */}
+          {activeTab === 'profile' && (
+            <div className="space-y-6">
+              {/* Saved Form: Profile + Weekly Goal */}
+              <form onSubmit={handleSave} className="space-y-6">
+                <section className="bg-card border border-border rounded-lg overflow-hidden">
+                  <div className="px-6 py-4 border-b border-border">
+                    <h2 className="text-base font-semibold text-foreground">Academic Profile</h2>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      Update your display name and institution shown in your workspace.
+                    </p>
+                  </div>
+
+                  <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className="space-y-2">
+                      <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                        <User className="w-3.5 h-3.5 text-text-muted" />
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        className="w-full bg-background border border-border rounded-lg px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary transition-colors"
+                        placeholder="Enter your full name"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                        <GraduationCap className="w-3.5 h-3.5 text-text-muted" />
+                        University / Institution
+                      </label>
+                      <input
+                        type="text"
+                        value={institution}
+                        onChange={(e) => setInstitution(e.target.value)}
+                        className="w-full bg-background border border-border rounded-lg px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary transition-colors"
+                        placeholder="Enter your university or college"
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                {/* Weekly Study Goal Card (Slider + Quick Presets) */}
+                <section className="bg-card border border-border rounded-lg overflow-hidden">
+                  <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+                        <Target className="w-4 h-4 text-primary" />
+                        Weekly Study Goal
+                      </h2>
+                      <p className="text-xs text-text-muted mt-0.5">
+                        Set any weekly target from 5 to 60 hours.
+                      </p>
+                    </div>
+                    <span className="text-lg font-semibold tabular-nums text-foreground">
+                      {weeklyGoal} hrs / week
+                    </span>
+                  </div>
+
+                  <div className="p-6 space-y-5">
+                    <div className="space-y-2">
+                      <input
+                        type="range"
+                        min={5}
+                        max={60}
+                        step={1}
+                        value={weeklyGoal}
+                        onChange={(e) => setWeeklyGoal(Number(e.target.value))}
+                        aria-label="Weekly study goal in hours"
+                        className="w-full h-2 rounded-full accent-primary cursor-pointer"
+                      />
+                      <div className="flex justify-between text-xs text-text-muted tabular-nums">
+                        <span>5h</span>
+                        <span>20h</span>
+                        <span>40h</span>
+                        <span>60h</span>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2 flex-wrap">
+                      {[10, 15, 20, 25, 30, 40].map((h) => (
+                        <button
+                          key={h}
+                          type="button"
+                          onClick={() => setWeeklyGoal(h)}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-medium tabular-nums transition-colors border ${
+                            weeklyGoal === h
+                              ? 'bg-primary text-primary-foreground border-primary'
+                              : 'bg-background border-border text-text-muted hover:text-foreground hover:bg-surface-2'
+                          }`}
+                        >
+                          {h}h / week
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Form Save Bar with Dirty-State Indicator */}
+                  <div className="px-6 py-3.5 bg-surface-2/40 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs text-text-muted">
+                      {hasUnsavedChanges ? (
+                        <span className="text-warning font-medium">You have unsaved changes</span>
+                      ) : (
+                        'All profile & goal changes are saved'
+                      )}
+                    </p>
+                    <div className="flex items-center gap-2 self-end sm:self-auto">
+                      {hasUnsavedChanges && (
+                        <button
+                          type="button"
+                          onClick={handleResetChanges}
+                          disabled={isSaving}
+                          className="px-3.5 py-2 rounded-lg bg-card hover:bg-surface-2 border border-border text-text-muted hover:text-foreground text-xs font-medium transition-colors inline-flex items-center gap-1.5"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          Reset
+                        </button>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={isSaving || !hasUnsavedChanges}
+                        className="px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium text-xs shadow-xs hover:opacity-90 transition-opacity inline-flex items-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        {isSaving ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Save className="w-3.5 h-3.5" />
+                        )}
+                        Save Changes
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </form>
+
+              {/* Separate Instant-Apply Appearance Card (clearly outside the Save form) */}
+              <section className="bg-card border border-border rounded-lg overflow-hidden">
+                <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+                      <Palette className="w-4 h-4 text-primary" />
+                      Appearance
+                    </h2>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      Choose the color theme that feels most comfortable for your eyes.
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-medium text-text-muted bg-surface-2 px-2.5 py-1 rounded-md border border-border/60 shrink-0">
+                    Applies immediately
+                  </span>
+                </div>
+
+                <div className="p-6 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Color Mode</p>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      Switch between calm dark mode and high-contrast light mode.
+                    </p>
+                  </div>
+                  <ThemeToggle />
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* TAB 2: IMPORT SYLLABUS */}
+          {activeTab === 'syllabus' && (
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">
+                  Import Semester Syllabus PDF
+                </h2>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Upload a syllabus PDF for any semester or course to automatically extract subjects, chapters, and topics into your workspace.
+                </p>
+              </div>
+              <SyllabusImportWorkspace />
+            </section>
+          )}
+
+          {/* TAB 3: ACCOUNT & SESSION */}
+          {activeTab === 'security' && (
+            <div className="space-y-6">
+              {/* Account Credentials Card */}
+              <section className="bg-card border border-border rounded-lg overflow-hidden">
+                <div className="px-6 py-4 border-b border-border">
+                  <h2 className="text-base font-semibold text-foreground">Account Security</h2>
+                  <p className="text-xs text-text-muted mt-0.5">
+                    Review your signed-in email and update your password anytime.
+                  </p>
+                </div>
+
+                <div className="divide-y divide-border">
+                  <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-medium text-text-muted flex items-center gap-1.5">
+                        <Mail className="w-3.5 h-3.5" />
+                        Email Address
+                      </p>
+                      <p className="text-sm font-medium text-foreground">
+                        {userEmail || 'Signed-in account'}
+                      </p>
+                    </div>
+                    <span className="text-xs font-medium text-success bg-success/10 border border-success/25 px-2.5 py-1 rounded-md self-start sm:self-auto">
+                      Verified
+                    </span>
+                  </div>
+
+                  <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-medium text-foreground flex items-center gap-2">
+                        <KeyRound className="w-4 h-4 text-text-muted" />
+                        Password
+                      </p>
+                      <p className="text-xs text-text-muted">
+                        Set a new password to keep your StudyOS account secure.
+                      </p>
+                    </div>
+                    <Link
+                      href="/update-password"
+                      className="px-4 py-2 rounded-lg bg-surface-2 hover:bg-surface border border-border text-foreground text-xs font-medium transition-colors inline-flex items-center justify-center shrink-0 self-start sm:self-auto"
+                    >
+                      Change Password
+                    </Link>
+                  </div>
+                </div>
+              </section>
+
+              {/* Session Sign-Out Card */}
+              <section className="bg-card border border-border rounded-lg overflow-hidden">
+                <div className="px-6 py-4 border-b border-border">
+                  <h2 className="text-base font-semibold text-foreground">Session</h2>
+                  <p className="text-xs text-text-muted mt-0.5">
+                    Manage your active browser session on this device.
+                  </p>
+                </div>
+
+                <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-medium text-foreground flex items-center gap-2">
+                      <LogOut className="w-4 h-4 text-danger" />
+                      Sign out of StudyOS
+                    </h3>
+                    <p className="text-xs text-text-muted">
+                      End your current session on this browser. Your data stays safely saved.
+                    </p>
+                  </div>
+
+                  <Dialog>
+                    <DialogTrigger
+                      render={
+                        <button
+                          type="button"
+                          className="px-4 py-2 rounded-lg bg-danger/10 hover:bg-danger text-danger hover:text-white border border-danger/30 font-medium text-xs transition-colors inline-flex items-center justify-center gap-2 shrink-0 self-start sm:self-auto"
+                        />
+                      }
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      Sign Out
+                    </DialogTrigger>
+                    <DialogContent className="bg-card border border-border rounded-lg max-w-md p-6">
+                      <DialogHeader>
+                        <DialogTitle className="text-lg font-semibold text-foreground flex items-center gap-2">
+                          <ShieldAlert className="w-5 h-5 text-danger" />
+                          Confirm Sign Out
+                        </DialogTitle>
+                        <DialogDescription className="text-sm text-text-muted pt-1.5">
+                          Are you sure you want to sign out? Your study progress and imported subjects are safely saved in your account.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter className="pt-4 flex gap-3 sm:justify-end">
+                        <DialogClose
+                          render={
+                            <button
+                              type="button"
+                              className="px-4 py-2 rounded-lg text-sm font-medium text-foreground bg-surface-2 hover:bg-surface border border-border transition-colors"
+                            />
+                          }
+                        >
+                          Cancel
+                        </DialogClose>
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          disabled={isLoggingOut}
+                          className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-danger hover:opacity-90 transition-opacity inline-flex items-center justify-center gap-2"
+                        >
+                          {isLoggingOut ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                          Yes, Sign Out
+                        </button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </section>
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
+  )
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<PageLoader label="Loading settings..." />}>
+      <SettingsContent />
+    </Suspense>
   )
 }

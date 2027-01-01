@@ -239,7 +239,7 @@ export function PomodoroTimer({ subjects }: { subjects: Subject[] }) {
                   strokeLinecap="round"
                 />
               </svg>
-              <span className="text-5xl font-bold text-foreground tracking-widest font-mono">
+              <span className="text-5xl font-semibold text-foreground tracking-tight tabular-nums">
                 {formatTime(timeLeft)}
               </span>
             </div>

@@ -47,10 +47,10 @@ export function DashboardMasterySummary({
 
         <Link
           href="/mastery"
-          className="shrink-0 px-4 py-2 rounded-lg gradient-primary text-white text-xs font-semibold hover:opacity-90 transition-all inline-flex items-center gap-1.5 shadow-xs"
+          className="shrink-0 px-4 py-2 rounded-lg bg-surface-2 hover:bg-surface border border-border text-foreground text-xs font-medium transition-colors inline-flex items-center gap-1.5"
         >
           <span>Open Full Mastery Hub</span>
-          <ArrowRight className="w-3.5 h-3.5" />
+          <ArrowRight className="w-3.5 h-3.5 text-text-muted" />
         </Link>
       </div>
 
@@ -60,15 +60,15 @@ export function DashboardMasterySummary({
           className="p-3.5 rounded-xl bg-surface/80 border border-border/70 hover:border-danger/60 transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono font-bold text-text-muted uppercase tracking-wider">
-              WEAK SUBJECTS
+            <span className="text-xs font-medium text-text-muted">
+              Weak Subjects
             </span>
             <AlertTriangle className="w-4 h-4 text-danger group-hover:scale-110 transition-transform" />
           </div>
-          <div className="text-2xl font-mono font-bold text-danger mt-2">
+          <div className="text-2xl font-semibold tabular-nums text-danger mt-2">
             {weakSubjectsList.length}
           </div>
-          <p className="text-[11px] text-text-muted mt-1">Courses needing action</p>
+          <p className="text-xs text-text-muted mt-1">Courses needing action</p>
         </Link>
 
         <Link
@@ -76,13 +76,13 @@ export function DashboardMasterySummary({
           className="p-3.5 rounded-xl bg-surface/80 border border-border/70 hover:border-danger/60 transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono font-bold text-text-muted uppercase tracking-wider">
-              WEAK TOPICS
+            <span className="text-xs font-medium text-text-muted">
+              Weak Topics
             </span>
             <BookOpen className="w-4 h-4 text-danger group-hover:scale-110 transition-transform" />
           </div>
-          <div className="text-2xl font-mono font-bold text-danger mt-2">{weakTopicsCount}</div>
-          <p className="text-[11px] text-text-muted mt-1">Specific topics flagged</p>
+          <div className="text-2xl font-semibold tabular-nums text-danger mt-2">{weakTopicsCount}</div>
+          <p className="text-xs text-text-muted mt-1">Specific topics flagged</p>
         </Link>
 
         <Link
@@ -90,15 +90,15 @@ export function DashboardMasterySummary({
           className="p-3.5 rounded-xl bg-surface/80 border border-border/70 hover:border-success/60 transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono font-bold text-text-muted uppercase tracking-wider">
-              MASTERED SUBJECTS
+            <span className="text-xs font-medium text-text-muted">
+              Mastered Subjects
             </span>
             <Award className="w-4 h-4 text-success group-hover:scale-110 transition-transform" />
           </div>
-          <div className="text-2xl font-mono font-bold text-success mt-2">
+          <div className="text-2xl font-semibold tabular-nums text-success mt-2">
             {masteredSubjects.length}
           </div>
-          <p className="text-[11px] text-text-muted mt-1">100% completed courses</p>
+          <p className="text-xs text-text-muted mt-1">100% completed courses</p>
         </Link>
 
         <Link
@@ -106,15 +106,15 @@ export function DashboardMasterySummary({
           className="p-3.5 rounded-xl bg-surface/80 border border-border/70 hover:border-success/60 transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono font-bold text-text-muted uppercase tracking-wider">
-              MASTERED TOPICS
+            <span className="text-xs font-medium text-text-muted">
+              Mastered Topics
             </span>
             <CheckCircle2 className="w-4 h-4 text-success group-hover:scale-110 transition-transform" />
           </div>
-          <div className="text-2xl font-mono font-bold text-success mt-2">
+          <div className="text-2xl font-semibold tabular-nums text-success mt-2">
             {masteredTopicsCount}
           </div>
-          <p className="text-[11px] text-text-muted mt-1">Completed topics</p>
+          <p className="text-xs text-text-muted mt-1">Completed topics</p>
         </Link>
       </div>
     </div>

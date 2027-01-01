@@ -115,7 +115,7 @@ export function MasteryHubView({
             <p className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">
               WEAK SUBJECTS
             </p>
-            <h3 className="text-2xl font-mono font-bold text-danger mt-1">
+            <h3 className="text-2xl font-semibold tabular-nums text-danger mt-1">
               {weakSubjects.length}
             </h3>
             <p className="text-[11px] text-text-muted mt-1">Courses requiring urgent review</p>
@@ -131,7 +131,7 @@ export function MasteryHubView({
             <p className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">
               WEAK TOPICS
             </p>
-            <h3 className="text-2xl font-mono font-bold text-danger mt-1">
+            <h3 className="text-2xl font-semibold tabular-nums text-danger mt-1">
               {weakTopicsCount}
             </h3>
             <p className="text-[11px] text-text-muted mt-1">Specific topics flagged for revision</p>
@@ -147,7 +147,7 @@ export function MasteryHubView({
             <p className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">
               MASTERED SUBJECTS
             </p>
-            <h3 className="text-2xl font-mono font-bold text-success mt-1">
+            <h3 className="text-2xl font-semibold tabular-nums text-success mt-1">
               {masteredSubjects.length}
             </h3>
             <p className="text-[11px] text-text-muted mt-1">Courses 100% completed</p>
@@ -163,7 +163,7 @@ export function MasteryHubView({
             <p className="text-[10px] font-mono font-bold tracking-wider text-text-muted uppercase">
               MASTERED TOPICS
             </p>
-            <h3 className="text-2xl font-mono font-bold text-success mt-1">
+            <h3 className="text-2xl font-semibold tabular-nums text-success mt-1">
               {masteredTopicsCount}
             </h3>
             <p className="text-[11px] text-text-muted mt-1">Fully consolidated topics</p>
@@ -374,7 +374,7 @@ export function MasteryHubView({
                       <span className="font-mono hidden sm:inline">Time: {topic.time_spent_mins || 0}m</span>
                       {topic.mastery_updated_at && (
                         <span className="font-mono text-[10px] bg-surface-2 px-1.5 py-0.5 rounded border border-border/50">
-                          Updated: {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(topic.mastery_updated_at))}
+                          Updated: {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(topic.mastery_updated_at))}
                         </span>
                       )}
                     </p>
