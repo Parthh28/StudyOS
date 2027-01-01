@@ -53,38 +53,42 @@
   --color-sidebar-border:             var(--sidebar-border);
   --color-sidebar-ring:               var(--sidebar-ring);
 
-  /* Radius scale */
-  --radius-sm:  calc(var(--radius) * 0.6);
-  --radius-md:  calc(var(--radius) * 0.8);
+  /* Radius scale (crisp 8px SaaS corners) */
+  --radius-sm:  calc(var(--radius) * 0.5);
+  --radius-md:  calc(var(--radius) * 0.75);
   --radius-lg:  var(--radius);
-  --radius-xl:  calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-xl:  var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
 
-  /* StudyOS Indie Foundry Typography Stack (Combo 1: Sequel 100 + Untitled Sans + Space Mono) */
-  --font-sans: var(--font-body-web), 'Untitled Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-body: var(--font-body-web), 'Untitled Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-heading: var(--font-heading-web), 'Sequel 100', 'Clash Grotesk', 'Maax', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: var(--font-space-mono), 'Space Mono', 'Courier New', monospace;
-  --font-data: var(--font-space-mono), 'Space Mono', 'Courier New', monospace;
+  /* Calm, eye-friendly Typography Stack (Plus Jakarta Sans + Inter + JetBrains Mono) */
+  --font-sans: var(--font-body-web), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: var(--font-body-web), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-heading: var(--font-heading-web), 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-body-web), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-data: var(--font-body-web), 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 @layer base {
+  html,
   body {
-    font-family: var(--font-body);
+    font-family: var(--font-body-web), 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-weight: 400;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-heading);
-    letter-spacing: -0.01em;
+    font-family: var(--font-heading-web), 'Plus Jakarta Sans', var(--font-body-web), 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.015em;
   }
 
-  button, input[type="button"], .btn {
-    font-family: var(--font-heading);
+  button, input, select, textarea, a, .btn {
+    font-family: var(--font-body-web), 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
   code, pre {
-    font-family: var(--font-data);
+    font-family: var(--font-space-mono), 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 }
 
@@ -93,143 +97,143 @@
 :root {
   color-scheme: dark;
 
-  /* StudyOS color.md tokens */
-  --color-bg-primary: #0f1419;
-  --color-bg-secondary: #1a1f2e;
-  --color-bg-tertiary: #242c3d;
-  --color-text-primary: #f5f5f5;
-  --color-text-secondary: #cbd5e1;
-  --color-text-muted: #94a3b8;
-  --color-border-default: #2d3748;
-  --color-border-strong: #4a5568;
-  --color-primary: #00e5ff;
-  --color-accent: #34d399;
+  /* StudyOS Dark Theme — calm, low-glare palette for long study sessions */
+  --color-bg-primary: #0d1117;
+  --color-bg-secondary: #161b22;
+  --color-bg-tertiary: #1f2630;
+  --color-text-primary: #e6edf3;
+  --color-text-secondary: #b1bac4;
+  --color-text-muted: #8b949e;
+  --color-border-default: #262f3d;
+  --color-border-strong: #374357;
+  --color-primary: #3b82f6;
+  --color-accent: #10b981;
   --color-success: #34d399;
-  --color-warning: #fcd34d;
+  --color-warning: #fbbf24;
   --color-danger: #f87171;
 
   /* Core palette mapping */
-  --background:   #0f1419;
-  --foreground:   #f5f5f5;
+  --background:   #0d1117;
+  --foreground:   #e6edf3;
 
-  --card:           #1a1f2e;
-  --card-foreground:#f5f5f5;
+  --card:           #161b22;
+  --card-foreground:#e6edf3;
 
-  --popover:           #1a1f2e;
-  --popover-foreground:#f5f5f5;
+  --popover:           #161b22;
+  --popover-foreground:#e6edf3;
 
-  --primary:           #00e5ff;
-  --primary-foreground:#0f1419;
+  --primary:           #3b82f6;
+  --primary-foreground:#ffffff;
 
-  --secondary:           #a78bfa;
-  --secondary-foreground:#0f1419;
+  --secondary:           #8b5cf6;
+  --secondary-foreground:#ffffff;
 
-  --muted:           #1a1f2e;
-  --muted-foreground:#cbd5e1;
+  --muted:           #161b22;
+  --muted-foreground:#8b949e;
 
-  --accent:           #34d399;
-  --accent-foreground:#0f1419;
+  --accent:           #10b981;
+  --accent-foreground:#ffffff;
 
   --destructive: #f87171;
-  --border:      #2d3748;
-  --input:       #1a1f2e;
-  --ring:        #00e5ff;
+  --border:      #262f3d;
+  --input:       #161b22;
+  --ring:        #3b82f6;
 
   /* StudyOS surface tokens */
-  --surface:    #1a1f2e;
-  --surface-2:  #242c3d;
-  --indigo:     #00e5ff;
-  --violet:     #a78bfa;
-  --cyan:       #34d399;
+  --surface:    #161b22;
+  --surface-2:  #1f2630;
+  --indigo:     #3b82f6;
+  --violet:     #8b5cf6;
+  --cyan:       #38bdf8;
   --success:    #34d399;
-  --warning:    #fcd34d;
+  --warning:    #fbbf24;
   --danger:     #f87171;
-  --text-muted: #cbd5e1;
+  --text-muted: #8b949e;
 
   /* Chart palette */
-  --chart-1: #00e5ff;
-  --chart-2: #a78bfa;
+  --chart-1: #3b82f6;
+  --chart-2: #8b5cf6;
   --chart-3: #34d399;
-  --chart-4: #fcd34d;
+  --chart-4: #fbbf24;
   --chart-5: #f87171;
 
   /* Sidebar */
-  --sidebar:                    #0f1419;
-  --sidebar-foreground:         #f5f5f5;
-  --sidebar-primary:            #00e5ff;
-  --sidebar-primary-foreground: #0f1419;
-  --sidebar-accent:             #1a1f2e;
-  --sidebar-accent-foreground:  #f5f5f5;
-  --sidebar-border:             #2d3748;
-  --sidebar-ring:               #00e5ff;
+  --sidebar:                    #0d1117;
+  --sidebar-foreground:         #e6edf3;
+  --sidebar-primary:            #3b82f6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent:             #161b22;
+  --sidebar-accent-foreground:  #e6edf3;
+  --sidebar-border:             #262f3d;
+  --sidebar-ring:               #3b82f6;
 
-  --radius: 0.85rem;
+  --radius: 0.5rem;
 }
 
 /* ─── Light mode override (from color.md) ───────────────────────── */
 .light, [data-theme="light"] {
   color-scheme: light;
 
-  /* StudyOS color.md tokens */
+  /* StudyOS color.md tokens (WCAG AA+ contrast in light mode) */
   --color-bg-primary: #f8fbff;
   --color-bg-secondary: #ffffff;
-  --color-bg-tertiary: #f0f6ff;
-  --color-text-primary: #0f1419;
-  --color-text-secondary: #6b7280;
-  --color-text-muted: #6b7280;
-  --color-border-default: #d0e0ff;
-  --color-border-strong: #b3cfff;
-  --color-primary: #00d9ff;
-  --color-accent: #10b981;
-  --color-success: #10b981;
-  --color-warning: #fbbf24;
-  --color-danger: #ef4444;
+  --color-bg-tertiary: #eef4fc;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #475569;
+  --color-border-default: #cbd5e1;
+  --color-border-strong: #94a3b8;
+  --color-primary: #0369a1;
+  --color-accent: #059669;
+  --color-success: #059669;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
 
   /* Core palette mapping */
   --background:   #f8fbff;
-  --foreground:   #0f1419;
+  --foreground:   #0f172a;
 
   --card:         #ffffff;
-  --card-foreground: #0f1419;
+  --card-foreground: #0f172a;
 
   --popover:      #ffffff;
-  --popover-foreground: #0f1419;
+  --popover-foreground: #0f172a;
 
-  --primary:      #00d9ff;
-  --primary-foreground: #0f1419;
+  --primary:      #0369a1;
+  --primary-foreground: #ffffff;
 
-  --secondary:    #8b5cf6;
+  --secondary:    #7c3aed;
   --secondary-foreground: #ffffff;
 
-  --muted:        #f0f6ff;
-  --muted-foreground: #6b7280;
+  --muted:        #eef4fc;
+  --muted-foreground: #475569;
 
-  --accent:       #10b981;
+  --accent:       #059669;
   --accent-foreground: #ffffff;
 
-  --destructive:  #ef4444;
-  --border:       #d0e0ff;
+  --destructive:  #dc2626;
+  --border:       #cbd5e1;
   --input:        #ffffff;
-  --ring:         #00d9ff;
+  --ring:         #0369a1;
 
   --surface:      #ffffff;
-  --surface-2:    #f0f6ff;
-  --indigo:       #00d9ff;
-  --violet:       #8b5cf6;
-  --cyan:         #10b981;
-  --success:      #10b981;
-  --warning:      #fbbf24;
-  --danger:       #ef4444;
-  --text-muted:   #6b7280;
+  --surface-2:    #eef4fc;
+  --indigo:       #0369a1;
+  --violet:       #7c3aed;
+  --cyan:         #059669;
+  --success:      #059669;
+  --warning:      #d97706;
+  --danger:       #dc2626;
+  --text-muted:   #475569;
 
-  --sidebar:      #f8fbff;
-  --sidebar-foreground: #0f1419;
-  --sidebar-primary: #00d9ff;
-  --sidebar-primary-foreground: #0f1419;
-  --sidebar-accent: #f0f6ff;
-  --sidebar-accent-foreground: #0f1419;
-  --sidebar-border: #d0e0ff;
-  --sidebar-ring: #00d9ff;
+  --sidebar:      #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #0369a1;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef4fc;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #cbd5e1;
+  --sidebar-ring: #0369a1;
 }
 
 /* ─── Base styles ────────────────────────────────────────────────── */
@@ -277,7 +281,7 @@
   .gradient-primary {
     background: var(--primary) !important;
     color: var(--primary-foreground) !important;
-    font-weight: 700 !important;
+    font-weight: 500 !important;
   }
 
   .gradient-bg {
@@ -285,7 +289,10 @@
   }
 
   .gradient-text {
-    color: var(--primary);
+    background-image: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
     font-weight: 700;
   }
 

@@ -1,24 +1,26 @@
 import type { Metadata, Viewport } from 'next'
-import { Space_Grotesk, DM_Sans, Space_Mono } from 'next/font/google'
+import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import { Providers } from './providers'
 import { ServiceWorkerRegistrar } from '@/components/service-worker-registrar'
 
-const headingWeb = Space_Grotesk({
+const headingWeb = Plus_Jakarta_Sans({
   subsets: ['latin'],
+  weight: ['500', '600', '700'],
   variable: '--font-heading-web',
   display: 'swap',
 })
 
-const bodyWeb = DM_Sans({
+const bodyWeb = Inter({
   subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-body-web',
   display: 'swap',
 })
 
-const spaceMono = Space_Mono({
+const spaceMono = JetBrains_Mono({
   subsets: ['latin'],
-  weight: ['400', '700'],
+  weight: ['400', '500', '600'],
   variable: '--font-space-mono',
   display: 'swap',
 })
@@ -36,8 +38,8 @@ export const metadata: Metadata = {
     template: '%s | StudyOS',
   },
   description:
-    'A smart study tracker with spaced repetition, analytics, and revision scheduling built for engineering students.',
-  keywords: ['study tracker', 'spaced repetition', 'engineering', 'academics'],
+    'Turn any syllabus PDF into a structured study system with smart focus recommendations, mastery tracking, Pomodoro sprints, and analytics.',
+  keywords: ['study tracker', 'syllabus extractor', 'pomodoro', 'spaced repetition', 'student productivity'],
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,

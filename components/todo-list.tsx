@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Check, Trash2, Plus, Loader2, Bot } from 'lucide-react'
+import { Check, Trash2, Plus, Loader2 } from 'lucide-react'
 import { addTodo, toggleTodo, deleteTodo, generateAiTodos } from '@/lib/actions/data'
+import { ConfirmActionDialog } from '@/components/confirm-action-dialog'
 
 type Todo = {
   id: string
@@ -16,6 +17,8 @@ export function TodoList({ initialTodos }: { initialTodos: Todo[] }) {
   const [aiPrompt, setAiPrompt] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isGeneratingAi, setIsGeneratingAi] = useState(false)
+  const [todoToDelete, setTodoToDelete] = useState<Todo | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const handleAddTodo = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -60,13 +63,17 @@ export function TodoList({ initialTodos }: { initialTodos: Todo[] }) {
     }
   }
 
-  const handleDelete = async (id: string) => {
-    // Optimistic UI update
+  const confirmDeleteTodo = async () => {
+    if (!todoToDelete) return
+    setIsDeleting(true)
+    const id = todoToDelete.id
     setTodos(prev => prev.filter(t => t.id !== id))
-    
+
     if (!id.startsWith('temp-')) {
       await deleteTodo(id)
     }
+    setIsDeleting(false)
+    setTodoToDelete(null)
   }
 
   const completedCount = todos.filter(t => t.is_completed).length
@@ -170,7 +177,8 @@ export function TodoList({ initialTodos }: { initialTodos: Todo[] }) {
               </div>
               
               <button
-                onClick={() => handleDelete(todo.id)}
+                type="button"
+                onClick={() => setTodoToDelete(todo)}
                 className="opacity-0 group-hover:opacity-100 p-2 text-text-muted hover:text-danger hover:bg-danger/10 rounded-lg transition-all ml-2"
                 title="Delete task"
               >
@@ -180,6 +188,20 @@ export function TodoList({ initialTodos }: { initialTodos: Todo[] }) {
           ))
         )}
       </div>
+
+      <ConfirmActionDialog
+        open={todoToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setTodoToDelete(null)
+        }}
+        variant="danger"
+        title="Delete this task?"
+        description="This task will be permanently removed from your daily mission list."
+        itemPreview={todoToDelete?.content}
+        confirmLabel="Delete Task"
+        isLoading={isDeleting}
+        onConfirm={confirmDeleteTodo}
+      />
     </section>
   )
 }

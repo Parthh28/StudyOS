@@ -1,8 +1,18 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-// Routes that require authentication
-const PROTECTED_ROUTES = ['/dashboard', '/subjects', '/analytics', '/planner', '/exam-prep']
+// All routes that require an authenticated session
+const PROTECTED_ROUTES = [
+  '/dashboard',
+  '/subjects',
+  '/mastery',
+  '/pomodoro',
+  '/analytics',
+  '/calendar',
+  '/settings',
+  '/onboarding',
+  '/import-syllabus',
+]
 // Routes only for unauthenticated users
 const AUTH_ROUTES = ['/login', '/signup']
 
@@ -28,7 +38,8 @@ export async function proxy(request: NextRequest) {
         },
       },
       cookieOptions: {
-        secure: false,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
       },
     }
   )

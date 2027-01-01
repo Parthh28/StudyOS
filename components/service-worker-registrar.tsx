@@ -4,12 +4,22 @@ import { useEffect } from 'react'
 
 export function ServiceWorkerRegistrar() {
   useEffect(() => {
-    if ('serviceWorker' in navigator) {
+    if (!('serviceWorker' in navigator)) return
+
+    // In development, unregister any existing SW so dev chunks & redirects never error
+    if (process.env.NODE_ENV !== 'production') {
       navigator.serviceWorker
-        .register('/sw.js')
-        .then((reg) => console.log('SW registered:', reg.scope))
-        .catch((err) => console.error('SW registration failed:', err))
+        .getRegistrations()
+        .then((registrations) => {
+          registrations.forEach((reg) => {
+            void reg.unregister()
+          })
+        })
+        .catch(() => {})
+      return
     }
+
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
   }, [])
 
   return null

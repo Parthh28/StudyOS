@@ -3,7 +3,9 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { seedUserSubjects } from '@/lib/actions/seed'
+import { importExtractedSubjects } from '@/lib/actions/syllabus-import'
+import { PdfSyllabusExtractor } from '@/components/pdf-syllabus-extractor'
+import type { ExtractedSubject } from '@/lib/types/syllabus-extractor'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,80 +18,16 @@ import {
   Target,
   Check,
   Loader2,
-  FlaskConical,
-  Microscope,
-  Upload,
-  FileText,
-  Sparkles,
-  Camera,
 } from 'lucide-react'
-import { extractSyllabusFromImage, importExtractedSyllabus } from '@/lib/actions/ai-extractor'
-
-// ─── All 7 subjects from the syllabus ────────────────────────────────────────
-const SUBJECT_OPTIONS = [
-  {
-    id: 'eng-math-3',
-    name: 'Engineering Mathematics III',
-    code: 'MAT201R01',
-    color: '#2563EB',
-    icon: 'Calculator',
-    type: 'theory',
-  },
-  {
-    id: 'electric-networks',
-    name: 'Electric Networks',
-    code: 'EEE201R01',
-    color: '#0D9488',
-    icon: 'Zap',
-    type: 'theory',
-  },
-  {
-    id: 'analog-electronic',
-    name: 'Analog Electronic Circuits',
-    code: 'EIE218R02',
-    color: '#0284C7',
-    icon: 'Cpu',
-    type: 'theory',
-  },
-  {
-    id: 'digital-electronics',
-    name: 'Digital Electronics',
-    code: 'ECE105R01',
-    color: '#059669',
-    icon: 'Binary',
-    type: 'theory',
-  },
-  {
-    id: 'ee-measurements',
-    name: 'Electrical & Electronic Measurements',
-    code: 'EIE102',
-    color: '#D97706',
-    icon: 'Gauge',
-    type: 'theory',
-  },
-  {
-    id: 'measurements-lab',
-    name: 'Electrical & Electronics Measurements Lab',
-    code: 'EIE103',
-    color: '#E11D48',
-    icon: 'FlaskConical',
-    type: 'lab',
-  },
-  {
-    id: 'analog-circuits-lab',
-    name: 'Analog Circuits Laboratory',
-    code: 'EIE229',
-    color: '#475569',
-    icon: 'Microscope',
-    type: 'lab',
-  },
-]
 
 const STEPS = [
   { id: 1, label: 'Profile', description: 'Tell us about yourself' },
-  { id: 2, label: 'Subjects', description: 'Select your courses' },
+  {
+    id: 2,
+    label: 'Syllabus PDF',
+    description: 'Upload your syllabus to auto-organize subjects, chapters & topics',
+  },
   { id: 3, label: 'Goals', description: 'Set your weekly target' },
-  { id: 4, label: 'Syllabus', description: 'Upload syllabus photo' },
 ]
 
 export default function OnboardingPage() {
@@ -99,57 +37,37 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(1)
   const [loading, setLoading] = useState(false)
 
-  // Step 1
+  // Step 1: Profile
   const [fullName, setFullName] = useState('')
-  const [institution, setInstitution] = useState('SASTRA Deemed to be University')
-  const [targetYear, setTargetYear] = useState('2026')
+  const [institution, setInstitution] = useState('')
+  const [targetYear, setTargetYear] = useState('2027')
 
-  // Step 2
-  const [selectedSubjects, setSelectedSubjects] = useState<string[]>(
-    SUBJECT_OPTIONS.map((s) => s.id) // default: all selected
-  )
+  // Step 2: Extracted Syllabus PDF
+  const [extractedSubjects, setExtractedSubjects] = useState<ExtractedSubject[]>([])
+  const [isExtractingPdf, setIsExtractingPdf] = useState(false)
 
-  // Step 3
+  // Step 3: Weekly Goal
   const [weeklyGoal, setWeeklyGoal] = useState(20)
 
-  // Step 4: Syllabus Photo Upload
-  const [syllabusFileName, setSyllabusFileName] = useState<string | null>(null)
-  const [isExtractingSyllabus, setIsExtractingSyllabus] = useState(false)
-  const [syllabusAddedSuccess, setSyllabusAddedSuccess] = useState(false)
-  const [extractedSubjectName, setExtractedSubjectName] = useState('')
-
-  const handleUploadSyllabusPhoto = async (preset?: 'cs' | 'math' | 'physics' | 'bio', uploadedName?: string) => {
-    setIsExtractingSyllabus(true)
-    setSyllabusAddedSuccess(false)
-    const fileName = uploadedName || (preset ? `${preset.toUpperCase()}_Syllabus_Photo.png` : 'Course_Syllabus.png')
-    setSyllabusFileName(fileName)
-
-    try {
-      const res = await extractSyllabusFromImage(fileName, preset || 'cs')
-      if (res.success && res.data) {
-        const importRes = await importExtractedSyllabus(res.data)
-        if (importRes.success) {
-          setSyllabusAddedSuccess(true)
-          setExtractedSubjectName(res.data.subjectName)
-          toast.success('Syllabus photo analyzed and added to your Subjects section!')
-        } else {
-          toast.error(importRes.error || 'Failed to add syllabus to subjects')
-        }
-      } else {
-        toast.error(res.error || 'Failed to scan syllabus photo')
-      }
-    } catch (err) {
-      toast.error('Error uploading syllabus photo')
-    } finally {
-      setIsExtractingSyllabus(false)
-    }
-  }
-
-  const toggleSubject = (id: string) => {
-    setSelectedSubjects((prev) =>
-      prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]
+  const selectedSubjectsCount = extractedSubjects.filter((s) => s.selected).length
+  const selectedUnitsCount = extractedSubjects
+    .filter((s) => s.selected)
+    .reduce(
+      (acc, s) =>
+        acc + s.units.filter((u) => u.topics.some((t) => t.selected)).length,
+      0
     )
-  }
+  const selectedTopicsCount = extractedSubjects
+    .filter((s) => s.selected)
+    .reduce(
+      (acc, s) =>
+        acc +
+        s.units.reduce(
+          (uAcc, u) => uAcc + u.topics.filter((t) => t.selected).length,
+          0
+        ),
+      0
+    )
 
   const handleFinish = async () => {
     setLoading(true)
@@ -159,20 +77,29 @@ export default function OnboardingPage() {
       } = await supabase.auth.getUser()
       if (!user) throw new Error('Not authenticated')
 
-      // 1. Create profile
+      // 1. Save profile first (required before inserting subjects)
       const { error: profileError } = await supabase.from('profiles').upsert({
         id: user.id,
         full_name: fullName.trim(),
         institution: institution.trim(),
-        target_year: parseInt(targetYear),
+        target_year: parseInt(targetYear, 10) || 2026,
         weekly_goal_hours: weeklyGoal,
       })
       if (profileError) throw profileError
 
-      // Note: Subjects are now global, so we no longer seed subjects per-user.
-      // In the future, we can save `selectedSubjects` to a user_subjects mapping table.
+      // 2. Import extracted syllabus subjects -> chapters/units -> topics if uploaded
+      if (selectedSubjectsCount > 0 && selectedTopicsCount > 0) {
+        const importRes = await importExtractedSubjects(extractedSubjects)
+        if (!importRes.success) {
+          throw new Error(importRes.error || 'Failed to save extracted syllabus.')
+        }
+        toast.success(
+          `Welcome, ${fullName.split(' ')[0]}! Imported ${importRes.importedSubjectsCount} subjects & ${importRes.importedTopicsCount} topics.`
+        )
+      } else {
+        toast.success(`Welcome to StudyOS, ${fullName.split(' ')[0]}! 🎓`)
+      }
 
-      toast.success(`Welcome to StudyOS, ${fullName.split(' ')[0]}! 🎓`)
       router.push('/dashboard')
       router.refresh()
     } catch (err: unknown) {
@@ -215,7 +142,7 @@ export default function OnboardingPage() {
             </div>
             {idx < STEPS.length - 1 && (
               <div
-                className={`w-12 h-0.5 rounded transition-all duration-300 ${
+                className={`w-14 h-0.5 rounded transition-all duration-300 ${
                   step > s.id ? 'bg-success' : 'bg-surface-2'
                 }`}
               />
@@ -225,7 +152,7 @@ export default function OnboardingPage() {
       </div>
 
       {/* Card */}
-      <div className="bg-card border border-border rounded-2xl p-8 shadow-2xl">
+      <div className="bg-card border border-border rounded-2xl p-7 sm:p-8 shadow-2xl">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-foreground">
             {STEPS[step - 1].label}
@@ -244,7 +171,7 @@ export default function OnboardingPage() {
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
                 <Input
                   id="full-name"
-                  placeholder="e.g. Swapnil Sharma"
+                  placeholder="e.g. Alex Rivera"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className="pl-10 bg-surface border-surface-2 text-foreground placeholder:text-text-muted focus:border-indigo h-11"
@@ -258,7 +185,7 @@ export default function OnboardingPage() {
               </Label>
               <Input
                 id="institution"
-                placeholder="SASTRA Deemed to be University"
+                placeholder="e.g. Your University or College"
                 value={institution}
                 onChange={(e) => setInstitution(e.target.value)}
                 className="bg-surface border-surface-2 text-foreground placeholder:text-text-muted focus:border-indigo h-11"
@@ -285,75 +212,23 @@ export default function OnboardingPage() {
           </div>
         )}
 
-        {/* ── Step 2: Subjects ─────────────────────────────────────── */}
+        {/* ── Step 2: Syllabus PDF Upload & Auto-Segregation ──────── */}
         {step === 2 && (
-          <div className="space-y-3">
-            <p className="text-xs text-text-muted mb-4">
-              {selectedSubjects.length} of {SUBJECT_OPTIONS.length} selected
-            </p>
-            {SUBJECT_OPTIONS.map((subject) => {
-              const isSelected = selectedSubjects.includes(subject.id)
-              return (
-                <button
-                  key={subject.id}
-                  id={`subject-${subject.id}`}
-                  type="button"
-                  onClick={() => toggleSubject(subject.id)}
-                  className={`w-full flex items-center gap-4 p-3.5 rounded-xl border text-left transition-all duration-200 ${
-                    isSelected
-                      ? 'border-opacity-40 bg-opacity-10'
-                      : 'border-surface-2 bg-surface hover:border-surface-2'
-                  }`}
-                  style={{
-                    borderColor: isSelected ? subject.color : undefined,
-                    background: isSelected
-                      ? `${subject.color}18`
-                      : undefined,
-                  }}
-                >
-                  {/* Color dot */}
-                  <span
-                    className="flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-white text-xs font-bold"
-                    style={{ background: subject.color }}
-                  >
-                    {subject.type === 'lab' ? (
-                      subject.code === 'EIE229' ? (
-                        <Microscope className="w-4 h-4" />
-                      ) : (
-                        <FlaskConical className="w-4 h-4" />
-                      )
-                    ) : (
-                      subject.code.slice(0, 2)
-                    )}
-                  </span>
-
-                  <span className="flex-1 min-w-0 flex flex-col">
-                    <span className="text-sm font-medium text-foreground truncate block">
-                      {subject.name}
-                    </span>
-                    <span className="text-xs text-text-muted block">
-                      {subject.code} · {subject.type === 'lab' ? 'Lab' : 'Theory'}
-                    </span>
-                  </span>
-
-                  {/* Checkbox */}
-                  <span
-                    className={`flex-shrink-0 w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all duration-200 ${
-                      isSelected ? 'border-transparent' : 'border-surface-2'
-                    }`}
-                    style={{
-                      background: isSelected ? subject.color : undefined,
-                    }}
-                  >
-                    {isSelected && <Check className="w-3 h-3 text-white" />}
-                  </span>
-                </button>
-              )
-            })}
+          <div className="space-y-4">
+            <PdfSyllabusExtractor
+              subjects={extractedSubjects}
+              onSubjectsChange={setExtractedSubjects}
+              onExtractingChange={setIsExtractingPdf}
+            />
+            {extractedSubjects.length === 0 && !isExtractingPdf && (
+              <p className="text-[11px] text-text-muted text-center">
+                Don&apos;t have your syllabus PDF right now? You can skip this step and continue.
+              </p>
+            )}
           </div>
         )}
 
-        {/* ── Step 3: Goals ────────────────────────────────────────── */}
+        {/* ── Step 3: Goals & Summary ─────────────────────────────── */}
         {step === 3 && (
           <div className="space-y-6">
             <div className="space-y-4">
@@ -366,7 +241,6 @@ export default function OnboardingPage() {
                 </span>
               </div>
 
-              {/* Custom range slider */}
               <div className="relative">
                 <input
                   id="weekly-goal-slider"
@@ -390,7 +264,6 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              {/* Preset chips */}
               <div className="flex gap-2 flex-wrap">
                 {[10, 15, 20, 25, 30, 40].map((h) => (
                   <button
@@ -412,119 +285,27 @@ export default function OnboardingPage() {
 
             {/* Summary */}
             <div
-              className="rounded-xl p-4 space-y-2"
-              style={{ background: 'rgba(37,99,235,0.08)', border: '1px solid rgba(37,99,235,0.15)' }}
+              className="rounded-xl p-4 space-y-1.5"
+              style={{
+                background: 'rgba(37,99,235,0.08)',
+                border: '1px solid rgba(37,99,235,0.15)',
+              }}
             >
               <p className="text-xs font-semibold text-primary uppercase tracking-wide">
                 Your Setup Summary
               </p>
               <p className="text-sm text-foreground">
-                {fullName || 'Student'} · {institution.split(' ')[0]}
+                {fullName || 'Student'}{institution.trim() ? ` · ${institution.trim()}` : ''}
               </p>
               <p className="text-sm text-foreground">
-                {selectedSubjects.length} subjects tracked
+                {selectedSubjectsCount > 0
+                  ? `${selectedSubjectsCount} subject${selectedSubjectsCount !== 1 ? 's' : ''} · ${selectedUnitsCount} chapter${selectedUnitsCount !== 1 ? 's' : ''} · ${selectedTopicsCount} topics from PDF`
+                  : 'Default curriculum subjects'}
               </p>
               <p className="text-sm text-foreground">
                 {weeklyGoal} hours/week · Target: {targetYear}
               </p>
             </div>
-          </div>
-        )}
-
-        {/* ── Step 4: Syllabus Photo Upload ───────────────────────── */}
-        {step === 4 && (
-          <div className="space-y-6">
-            <div className="text-center space-y-2">
-              <h3 className="text-lg font-bold text-foreground">Upload Your Course Syllabus Photo</h3>
-              <p className="text-xs text-text-muted">
-                AI Vision scans your photo, structures units & topics, and adds the curriculum directly to your Subjects section.
-              </p>
-            </div>
-
-            {isExtractingSyllabus ? (
-              <div className="bg-card rounded-2xl p-8 text-center space-y-4 border border-border shadow-md">
-                <div className="relative flex items-center justify-center w-16 h-16 mx-auto">
-                  <div className="absolute inset-0 rounded-full border-4 border-primary/20 animate-ping" />
-                  <div className="absolute inset-0 rounded-full border-4 border-t-primary border-r-transparent border-b-primary/50 border-l-transparent animate-spin" />
-                  <Loader2 className="w-7 h-7 text-primary animate-spin" />
-                </div>
-                <div className="space-y-1">
-                  <h4 className="text-sm font-bold text-foreground">Analyzing Syllabus Photo...</h4>
-                  <p className="text-xs text-text-muted">Extracting units & topics into your Subjects section</p>
-                </div>
-              </div>
-            ) : syllabusAddedSuccess ? (
-              <div className="p-5 rounded-2xl bg-success/10 border border-success/30 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-success/20 flex items-center justify-center text-success shrink-0">
-                  <Check className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-foreground">
-                    {extractedSubjectName || 'Course Syllabus'} Added!
-                  </p>
-                  <p className="text-xs text-text-muted">
-                    Structured units & topics are now active in your Subjects section.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Upload Dropzone */}
-                <div className="relative border-2 border-dashed border-border hover:border-primary/50 rounded-2xl p-6 text-center transition-all bg-background/50 hover:bg-card group">
-                  <input
-                    type="file"
-                    accept="image/*,.pdf"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (file) handleUploadSyllabusPhoto(undefined, file.name)
-                    }}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                  />
-                  <div className="space-y-3 pointer-events-none">
-                    <div className="w-12 h-12 rounded-xl bg-surface-2 border border-border flex items-center justify-center mx-auto text-primary">
-                      <Camera className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-foreground">Click or Drag Syllabus Photo Here</h4>
-                      <p className="text-xs text-text-muted mt-0.5">Supports PNG, JPG screenshot or PDF</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Or Instant Sample Syllabus Photo */}
-                <div className="pt-2">
-                  <p className="text-xs font-semibold text-text-muted mb-2 text-center">Or click a sample syllabus photo to import instant curriculum:</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleUploadSyllabusPhoto('cs')}
-                      className="p-2.5 rounded-xl border border-border hover:border-primary/50 bg-card text-left flex items-center gap-2.5 transition-all"
-                    >
-                      <span className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-                        <Sparkles className="w-4 h-4" />
-                      </span>
-                      <span className="min-w-0 flex flex-col">
-                        <span className="text-xs font-bold text-foreground truncate block">CS304R02 Syllabus</span>
-                        <span className="text-[10px] text-text-muted block">Data Structures</span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleUploadSyllabusPhoto('math')}
-                      className="p-2.5 rounded-xl border border-border hover:border-primary/50 bg-card text-left flex items-center gap-2.5 transition-all"
-                    >
-                      <span className="w-8 h-8 rounded-lg bg-indigo/10 flex items-center justify-center text-indigo">
-                        <BookOpen className="w-4 h-4" />
-                      </span>
-                      <span className="min-w-0 flex flex-col">
-                        <span className="text-xs font-bold text-foreground truncate block">MAT202R01 Syllabus</span>
-                        <span className="text-[10px] text-text-muted block">Multivariable Calc</span>
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -535,6 +316,7 @@ export default function OnboardingPage() {
               id="btn-prev-step"
               type="button"
               variant="outline"
+              disabled={isExtractingPdf || loading}
               onClick={() => setStep((s) => s - 1)}
               className="flex-1 h-11 border-surface-2 text-foreground hover:bg-surface-2"
             >
@@ -543,29 +325,31 @@ export default function OnboardingPage() {
             </Button>
           )}
 
-          {step < 4 ? (
+          {step < 3 ? (
             <Button
               id="btn-next-step"
               type="button"
-              disabled={step === 1 && !fullName.trim()}
+              disabled={(step === 1 && !fullName.trim()) || isExtractingPdf}
               onClick={() => setStep((s) => s + 1)}
               className="flex-1 h-11 gradient-primary text-white hover:opacity-90 glow-primary"
             >
-              Continue
+              {step === 2 && extractedSubjects.length === 0 ? 'Skip for now' : 'Continue'}
               <ChevronRight className="w-4 h-4 ml-1" />
             </Button>
           ) : (
             <Button
               id="btn-finish-onboarding"
               type="button"
-              disabled={loading || isExtractingSyllabus}
+              disabled={loading || isExtractingPdf}
               onClick={handleFinish}
               className="flex-1 h-11 gradient-primary text-white hover:opacity-90 glow-primary"
             >
-              {loading ? (
-                <Loader2 className="w-4 h-4 animate-spin mr-2" />
-              ) : null}
-              {loading ? 'Setting up…' : 'Launch StudyOS'}
+              {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              {loading
+                ? selectedSubjectsCount > 0
+                  ? 'Importing syllabus…'
+                  : 'Setting up…'
+                : 'Launch StudyOS'}
             </Button>
           )}
         </div>

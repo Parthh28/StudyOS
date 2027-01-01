@@ -7,8 +7,6 @@ import {
   BookOpen,
   LineChart,
   Settings,
-  // Sparkles,
-  // MessageSquare,
   Target,
   Clock,
 } from 'lucide-react'
@@ -30,9 +28,6 @@ export function SidebarNav() {
     { name: 'Mastery Hub', href: '/mastery', icon: Target, matches: ['/mastery'] },
     { name: 'Pomodoro', href: '/pomodoro', icon: Clock, matches: ['/pomodoro'] },
     { name: 'Analytics', href: '/analytics', icon: LineChart },
-    // Temporarily hidden until AI feature release:
-    // { name: 'AI Coach', href: '/ai-coach', icon: Sparkles, badge: 'PRO' },
-    // { name: 'AI Chat', href: '/ai-chat', icon: MessageSquare, badge: 'PRO' },
     { name: 'Settings', href: '/settings', icon: Settings },
   ]
 

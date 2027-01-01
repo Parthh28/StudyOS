@@ -162,7 +162,7 @@ export function TopicList({ units }: TopicListProps) {
                           </div>
                           {topic.mastery_updated_at && (
                             <span className="text-[10px] font-mono text-text-muted mt-0.5">
-                              Last updated: {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(topic.mastery_updated_at))}
+                              Last updated: {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(topic.mastery_updated_at))}
                             </span>
                           )}
                         </div>

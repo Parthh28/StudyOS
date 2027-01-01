@@ -94,7 +94,7 @@ export default async function DashboardLayout({
             />
             <img src="/logo.png" alt="StudyOS Logo" className="md:hidden h-7 w-auto object-contain" />
             <div className="hidden md:flex items-center gap-2">
-              <span className="text-xs font-mono font-medium text-text-muted bg-surface/80 px-2.5 py-1 rounded-md border border-border/60">
+              <span className="text-xs font-medium text-text-muted bg-surface/80 px-2.5 py-1 rounded-md border border-border/60">
                 {currentDate}
               </span>
             </div>
@@ -102,27 +102,14 @@ export default async function DashboardLayout({
 
           <div className="flex items-center gap-2.5 text-text-muted shrink-0">
             <GlobalSearch />
-            {/* Temporarily hidden until AI feature launch:
-            <Link href="/ai-chat" className="hidden sm:block">
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg gradient-primary text-white text-xs font-semibold transition-all hover:opacity-90 shadow-xs"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Ask AI</span>
-              </button>
-            </Link>
-            */}
             <NotificationBell />
             <ThemeToggle />
-            <Link href="/calendar" className="hidden sm:block">
-              <button
-                type="button"
-                className="hover:text-foreground transition-colors p-2 rounded-lg hover:bg-surface-2"
-                title="Calendar"
-              >
-                <Calendar className="w-4 h-4" />
-              </button>
+            <Link
+              href="/calendar"
+              className="hidden sm:inline-flex items-center justify-center hover:text-foreground transition-colors p-2 rounded-lg hover:bg-surface-2"
+              title="Calendar"
+            >
+              <Calendar className="w-4 h-4" />
             </Link>
 
             {/* Mobile Avatar */}

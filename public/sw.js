@@ -1,18 +1,25 @@
-const CACHE_NAME = 'studyos-v2';
+const CACHE_NAME = 'studyos-v3';
 
-// Assets to cache on install
+// Only pre-cache static assets (never HTML routes that may redirect)
 const PRECACHE_ASSETS = [
-  '/',
-  '/dashboard',
   '/manifest.json',
+  '/logo.png',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
 ];
 
-// Install: pre-cache core assets
+// Install: pre-cache static assets safely
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(
+        PRECACHE_ASSETS.map((url) =>
+          fetch(url).then((res) => {
+            if (res.ok) return cache.put(url, res);
+          })
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -27,17 +34,14 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch: cache-first for static assets, bypass for everything else
+// Fetch: cache-first for static assets in production, bypass in local dev
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Skip non-GET requests and cross-origin requests
-  if (event.request.method !== 'GET' || !url.origin.includes(self.location.origin)) {
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
     return;
   }
 
-  // Bypass service worker caching entirely in local development (localhost / LAN IP)
-  // This prevents Turbopack/Next.js dev chunks from getting stale in the SW cache.
   const isLocalDev =
     self.location.hostname === 'localhost' ||
     self.location.hostname === '127.0.0.1' ||
@@ -51,7 +55,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only intercept static assets (images, icons, Next.js static chunks)
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
@@ -61,18 +64,16 @@ self.addEventListener('fetch', (event) => {
   ) {
     event.respondWith(
       caches.match(event.request).then(
-        (cached) => cached || fetch(event.request).then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          return response;
-        })
+        (cached) =>
+          cached ||
+          fetch(event.request).then((response) => {
+            if (response.ok) {
+              const clone = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            }
+            return response;
+          })
       )
     );
-    return;
   }
-
-  // For all other requests (HTML pages, API, auth, redirects), let the browser handle it natively.
-  // This prevents the "redirected response was used for a request whose redirect mode is not 'follow'" error.
-  return;
 });
-

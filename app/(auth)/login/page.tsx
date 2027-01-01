@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useRef, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useRef, useCallback, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
@@ -28,11 +28,13 @@ type Step = 'auth' | 'otp'
 
 const OTP_LENGTH = 6
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const supabase = createClient()
 
-  const [mode, setMode] = useState<Mode>('login')
+  const initialMode: Mode = searchParams.get('mode') === 'signup' ? 'signup' : 'login'
+  const [mode, setMode] = useState<Mode>(initialMode)
   const [step, setStep] = useState<Step>('auth')
 
   // Auth fields
@@ -95,8 +97,25 @@ export default function LoginPage() {
     setError(null)
     setLoading(true)
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw error
+
+      // Route first-time users without a completed profile to onboarding
+      if (signInData?.user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('full_name')
+          .eq('id', signInData.user.id)
+          .single()
+
+        if (!profile?.full_name) {
+          toast.success('Welcome to StudyOS! Let’s set up your syllabus.')
+          router.push('/onboarding')
+          router.refresh()
+          return
+        }
+      }
+
       toast.success('Welcome back! 👋')
       router.push('/dashboard')
       router.refresh()
@@ -325,7 +344,31 @@ export default function LoginPage() {
 
         /* ── AUTH STEP ─────────────────────────────────────────── */
         <>
-          {/* Removed mode toggle, app is now invite-only */}
+          {/* Public Sign In / Sign Up Mode Toggle */}
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-surface border border-border mb-6">
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className={`py-2 rounded-md text-xs font-medium transition-all ${
+                mode === 'login'
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-text-muted hover:text-foreground'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('signup')}
+              className={`py-2 rounded-md text-xs font-medium transition-all ${
+                mode === 'signup'
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-text-muted hover:text-foreground'
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
 
           <form
             id="auth-form"
@@ -379,6 +422,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   id="btn-toggle-password"
+                  suppressHydrationWarning
                   onClick={() => setShowPassword((p) => !p)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-foreground transition-colors"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
@@ -450,8 +494,22 @@ export default function LoginPage() {
       </div>
 
       <p className="text-center text-xs text-text-muted mt-6">
-        Built for SASTRA EEE Semester III · 2026
+        StudyOS · Your calm academic operating system
       </p>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full flex items-center justify-center py-20">
+          <Loader2 className="w-6 h-6 text-primary animate-spin" />
+        </div>
+      }
+    >
+      <LoginContent />
+    </Suspense>
   )
 }
